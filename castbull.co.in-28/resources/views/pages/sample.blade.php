@@ -2730,7 +2730,7 @@
                   <h2 class="form-title">${productData.name}</h2>
                   ${productData.description ? `<p class="form-subtitle text-muted mb-1" style="font-size: 12px; line-height: 1.3;">${productData.description}</p>` : ''}
                   <div class="sample-modal-cloth-tag">
-                    <i class="fa-solid fa-shirt text-primary me-1"></i><strong>Cloth:</strong> ${productData.cloth_types || 'Standard'}
+                    <i class="fa-solid fa-tag text-primary me-1"></i>${productData.cloth_types || 'Standard'}
                   </div>
                 </div>
               </div>
@@ -2791,7 +2791,7 @@
               <div class="form-group">
                 <div class="section-label-heading">
                   <span class="step-num">3</span>
-                  <span>{{ gt('Select Garment Size') }}</span>
+                  <span>{{ gt('Select Size') }}</span>
                   <span class="required-asterisk">*</span>
                   <span class="label-badge" id="sizes-selected-badge">0 {{ gt('selected') }}</span>
                 </div>

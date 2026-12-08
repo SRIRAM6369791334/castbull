@@ -123,7 +123,7 @@
                         <div class="expert-icon"><i class="fa-solid fa-headset"></i></div>
                         <h5 class="expert-title">{{ gt('One-on-One Expert Guidance') }}</h5>
                         <p class="expert-desc">{{ gt('Our dedicated account managers guide you through every step, from design refinements to final logistics.') }}</p>
-                        <a href="https://wa.me/919597538270" target="_blank" rel="noopener noreferrer" class="custom-cta-btn">
+                        <a href="https://wa.me/919488410884" target="_blank" rel="noopener noreferrer" class="custom-cta-btn">
                             <i class="fab fa-whatsapp me-2"></i> {{ gt('Chat on WhatsApp') }}
                         </a>
                     </div>

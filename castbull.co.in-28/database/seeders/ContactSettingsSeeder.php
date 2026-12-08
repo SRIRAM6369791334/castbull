@@ -16,8 +16,8 @@ class ContactSettingsSeeder extends Seeder
             ['id' => 1],
             [
                 'store_address' => "452 15h Street, Office 741, Ohio,\nDe 47754, USA",
-                'email_address' => "info@saaluvesa.com",
-                'phone_number'  => "+91 9655482775",
+                'email_address' => "contact@saaluvesa.com",
+                'phone_number'  => "+91 94884 10884",
                 'updated_at'    => now(),
                 'created_at'    => now(),
             ]

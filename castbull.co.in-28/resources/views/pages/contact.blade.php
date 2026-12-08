@@ -68,7 +68,7 @@
             </div>
             <div class="cs_iconbox_info">
               <h4 class="fw-bold mb-1" style="font-size: 1.2rem; color: #2d3748;">{{ gt('Email address') }}</h4>
-              <p class="text-muted mb-0" style="line-height: 1.5;">{{ $contactSettings->email_address ?? 'info@saaluvesa.com' }}</p>
+              <p class="text-muted mb-0" style="line-height: 1.5;">{{ $contactSettings->email_address ?? 'contact@saaluvesa.com' }}</p>
             </div>
           </div>
 
@@ -80,7 +80,7 @@
             </div>
             <div class="cs_iconbox_info">
               <h4 class="fw-bold mb-1" style="font-size: 1.2rem; color: #2d3748;">{{ gt('Live support') }}</h4>
-              <p class="text-muted mb-0" style="line-height: 1.5;">{{ $contactSettings->phone_number ?? '+91 9655482775' }}</p>
+              <p class="text-muted mb-0" style="line-height: 1.5;">{{ $contactSettings->phone_number ?? '+91 94884 10884' }}</p>
             </div>
           </div>
         </div>

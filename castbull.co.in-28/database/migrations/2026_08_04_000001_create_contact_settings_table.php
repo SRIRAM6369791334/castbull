@@ -24,8 +24,8 @@ return new class extends Migration
             // Seed default contact information
             DB::table('contact_settings')->insert([
                 'store_address' => "452 15h Street, Office 741, Ohio,\nDe 47754, USA",
-                'email_address' => "info@saaluvesa.com",
-                'phone_number'  => "+91 9655482775",
+                'email_address' => "contact@saaluvesa.com",
+                'phone_number'  => "+91 94884 10884",
                 'created_at'    => now(),
                 'updated_at'    => now(),
             ]);

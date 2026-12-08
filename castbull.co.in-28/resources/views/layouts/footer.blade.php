@@ -6,7 +6,7 @@
         <div class="row">
           <div class="col-xxl-3 col-lg-3">
             <div class="cs_footer_widget cs_text_widget">
-              <img src="img/logo.png" alt="Logo">
+              <img src="/img/saaluvesa-logo.png" alt="Saaluvesa Enterprises Private Limited" style="max-width: 130px; height: auto;">
               <p>{{ gt('Discover endless delights your one stop eCommerce destination.') }}</p>
               <!-- <img src="img/payment_method.svg" alt="Payment"> -->
             </div>
@@ -40,8 +40,9 @@
                 <div class="cs_footer_widget cs_menu_widget">
                   <h3 class="cs_footer_widget_title cs_fs_21 cs_semibold">{{ gt('Contact Information') }}</h3>
                   <ul class="cs_contact_info">
-                    <li>{{ gt('Call') }} : +91 	9655482775</li>
-                    <li>{{ gt('Email') }} : info@saaluvesa.com</li>
+                    <li>{{ gt('Call') }} : <a href="tel:+919488410884">+91 94884 10884</a></li>
+                    <li>{{ gt('WhatsApp Business') }} : <a href="https://wa.me/919488410884" target="_blank" rel="noopener">+91 94884 10884</a></li>
+                    <li>{{ gt('Email') }} : <a href="mailto:contact@saaluvesa.com">contact@saaluvesa.com</a></li>
                     <!-- <li>Mon $“ Fri : 11 am $“ 9 pm</li> -->
                   </ul>
                 </div>
