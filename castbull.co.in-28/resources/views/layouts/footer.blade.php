@@ -41,7 +41,7 @@
                   <h3 class="cs_footer_widget_title cs_fs_21 cs_semibold">{{ gt('Contact Information') }}</h3>
                   <ul class="cs_contact_info">
                     <li>{{ gt('Call') }} : <a href="tel:+919488410884">+91 94884 10884</a></li>
-                    <li>{{ gt('WhatsApp Business') }} : <a href="https://wa.me/919488410884" target="_blank" rel="noopener">+91 94884 10884</a></li>
+                    <li>{{ gt('WhatsApp') }} : <a href="https://wa.me/919488410884" target="_blank" rel="noopener">+91 94884 10884</a></li>
                     <li>{{ gt('Email') }} : <a href="mailto:contact@saaluvesa.com">contact@saaluvesa.com</a></li>
                     <!-- <li>Mon $“ Fri : 11 am $“ 9 pm</li> -->
                   </ul>
@@ -68,7 +68,7 @@
             <a href="https://www.facebook.com/" target="_blank"><i class="fa-brands fa-facebook"></i></a>
             <a href="https://twitter.com/" target="_blank"><i class="fa-brands fa-x-twitter"></i></a>
             <a href="https://www.youtube.com/" target="_blank"><i class="fa-brands fa-youtube"></i></a> -->
-            <a href="https://saitechnosolutions.com/" target="blank">{{ gt('Designed by') }} Sai techno solutions</a>
+            <a href="https://saitechnosolutions.com/" target="blank">{{ gt('Designed by') }} Sai Techno Solutions Pvt Ltd</a>
           </div>
         </div>
       </div>

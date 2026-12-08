@@ -7,20 +7,20 @@
         <div class="navbar-brand-box">
             <a href="{{ url('/') }}" class="logo logo-dark">
                 <span class="logo-sm">
-                    <img src="{{ URL::asset('assets/images/Saaluvesa_log_trans.png') }}" alt="" style="width:22px">
+                    <img src="{{ URL::asset('assets/images/saaluvesa-seal.png') }}" alt="" style="width:22px">
                 </span>
                 <span class="logo-lg">
-                    <img src="{{ URL::asset('assets/images/Saaluvesa_log_trans.png') }}" alt="" height=""
-                        style="width: 76px;height: 63px;">
+                    <img src="{{ URL::asset('assets/images/saaluvesa-seal.png') }}" alt="" height=""
+                        style="width: 70px; height: 70px; object-fit: contain;">
                 </span>
             </a>
 
             <a href="{{ url('/') }}" class="logo logo-light">
                 <span class="logo-lg">
-                    <img src="{{ URL::asset('assets/images/Saaluvesa_log_trans.png') }}" alt="" style="width:100px">
+                    <img src="{{ URL::asset('assets/images/saaluvesa-seal.png') }}" alt="" style="width:100px">
                 </span>
                 <span class="logo-sm">
-                    <img src="{{ URL::asset('assets/images/Saaluvesa_log_trans.png') }}" alt="" height="22" style="width:40px">
+                    <img src="{{ URL::asset('assets/images/saaluvesa-seal.png') }}" alt="" height="22" style="width:40px">
                 </span>
             </a>
         </div>

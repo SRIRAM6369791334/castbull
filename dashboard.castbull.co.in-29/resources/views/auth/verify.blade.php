@@ -19,7 +19,7 @@
 
                             <div class="text-center mb-4">
                                 <a href="index">
-                                    <img src="{{ URL::asset('assets/images/logo-sm.svg') }}" alt="" height="22">
+                                    <img src="{{ URL::asset('assets/images/saaluvesa-seal.png') }}" alt="" height="22">
                                     <span class="logo-txt">Saaluvesa</span>
                                 </a>
                             </div>

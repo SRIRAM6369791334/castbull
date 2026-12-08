@@ -53,7 +53,7 @@
         </div>
         <div class="col-xl-6 offset-xl-1">
           <div class="cs_card_info reveal-up">
-            <h2 class="fw-bold mb-4" style="font-size: 3rem; letter-spacing: -1px; color: #1a202c;">{{ gt('Who We Are.') }}</h2>
+            <h2 class="fw-bold mb-4" style="font-size: clamp(2rem, 7vw, 3rem); letter-spacing: -1px; color: #1a202c;">{{ gt('Who We Are.') }}</h2>
             <p class="text-muted mb-4" style="font-size: 1.1rem; line-height: 1.8; color: #4a5568 !important;">
               {{ gt('Saaluvesa Enterprises Private Limited was incorporated on 14 September 2025 in INDIA with a broad vision to engage in wholesale and retail trading, importing, exporting, and distribution of a wide range of goods and commodities across India and international markets.') }}
             </p>
@@ -120,7 +120,7 @@
       <div class="row mb-5 justify-content-center reveal-up">
         <div class="col-lg-8 text-center">
           <p class="fw-bold text-uppercase mb-2" style="letter-spacing: 2px; color: #2A48DF;">{{ gt('Vision & Mission') }}</p>
-          <h2 class="fw-bold mb-3" style="font-size: 3rem; letter-spacing: -1px; color: #1a202c;">{{ gt('Guided by Purpose, Driven by Quality.') }}</h2>
+          <h2 class="fw-bold mb-3" style="font-size: clamp(2rem, 7vw, 3rem); letter-spacing: -1px; color: #1a202c;">{{ gt('Guided by Purpose, Driven by Quality.') }}</h2>
         </div>
       </div>
       <div class="row g-4">
@@ -151,7 +151,7 @@
       <div class="row mb-5 justify-content-center reveal-up">
         <div class="col-lg-8 text-center">
           <p class="fw-bold text-uppercase mb-2" style="letter-spacing: 2px; color: #2A48DF;">{{ gt('Why Choose Us') }}</p>
-          <h2 class="fw-bold mb-3" style="font-size: 3rem; letter-spacing: -1px; color: #1a202c;">{{ gt('Built on Expertise, Quality, and Reach.') }}</h2>
+          <h2 class="fw-bold mb-3" style="font-size: clamp(2rem, 7vw, 3rem); letter-spacing: -1px; color: #1a202c;">{{ gt('Built on Expertise, Quality, and Reach.') }}</h2>
         </div>
       </div>
 
@@ -186,7 +186,7 @@
       <div class="row justify-content-center reveal-up">
         <div class="col-lg-9 text-center">
           <p class="fw-bold text-uppercase mb-2" style="letter-spacing: 2px; color: #2A48DF;">{{ gt('Global Collaboration') }}</p>
-          <h2 class="fw-bold mb-4" style="font-size: 3rem; letter-spacing: -1px; color: #1a202c;">{{ gt('Partner With Us') }}</h2>
+          <h2 class="fw-bold mb-4" style="font-size: clamp(2rem, 7vw, 3rem); letter-spacing: -1px; color: #1a202c;">{{ gt('Partner With Us') }}</h2>
           <p class="text-muted mx-auto mb-3" style="font-size: 1.1rem; line-height: 1.8; color: #4a5568 !important;">{{ gt('Whether you are an importer, distributor, wholesaler, retailer, or sourcing partner, Saaluvesa Enterprises Private Limited is committed to delivering dependable export solutions that support your business growth.') }}</p>
           <p class="text-muted mx-auto mb-5" style="font-size: 1.1rem; line-height: 1.8; color: #4a5568 !important;">{{ gt('Together, we connect products, businesses, and opportunities across borders.') }}</p>
           <a href="/contact" class="btn btn-primary premium-btn px-5 py-3 rounded-pill fw-bold text-white">{{ gt('Contact Us') }}</a>

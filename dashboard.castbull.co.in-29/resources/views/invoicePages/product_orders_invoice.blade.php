@@ -392,7 +392,7 @@
         }
 
         .seal-signature-box img {
-            max-height: 40px;
+            max-height: 70px;
             margin-bottom: 2px;
         }
 
@@ -403,7 +403,8 @@
             text-transform: uppercase;
             border-top: 1px solid #cbd5e1;
             padding-top: 3px;
-            width: 150px;
+            width: auto;
+            max-width: 260px;
             margin: 0 auto;
         }
 
@@ -567,7 +568,7 @@
                 <!-- Company Header & Invoice Stamp Title -->
                 <div class="invoice-header-row">
                     <div class="seller-brand">
-                        <img src="{{ asset('assets/images/Saaluvesa_log_trans.png') }}" alt="Saaluvesa Logo">
+                        <img src="{{ asset('assets/images/saaluvesa-seal.png') }}" alt="Saaluvesa Logo">
                         <div class="seller-name">Saaluvesa Enterprises Private Limited</div>
                         <div class="seller-details">
                             Dr.No.18/76, Thiru.Ve.Ka. St, Punjai Puliampatti,<br>
@@ -778,8 +779,8 @@
                     </div>
 
                     <div class="seal-signature-box">
-                        <img src="{{ asset('assets/images/Saaluvesa_log_trans.png') }}" alt="Seal">
-                        <div class="seal-signature-title">For Saaluvesa Pvt Ltd</div>
+                        <img src="{{ asset('assets/images/saaluvesa-seal.png') }}" alt="Saaluvesa Enterprises Private Limited Seal">
+                        <div class="seal-signature-title">For Saaluvesa Enterprises Private Limited</div>
                     </div>
                 </div>
 

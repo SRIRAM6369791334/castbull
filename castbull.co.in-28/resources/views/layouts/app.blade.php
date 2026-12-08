@@ -8,8 +8,10 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>Saaluvesa Enterprises Private Limited</title>
   <!-- Favicon -->
-  <link rel="icon" type="image/jpeg" href="/img/logo.jpeg?v=2">
-  <link rel="shortcut icon" type="image/jpeg" href="/img/logo.jpeg?v=2">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=3">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=3">
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png?v=3">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3">
   <!-- Plugins css -->
   <link rel="stylesheet" href="/css/bootstrap.min.css">
   <link rel="stylesheet" href="/css/fontawesome.min.css">

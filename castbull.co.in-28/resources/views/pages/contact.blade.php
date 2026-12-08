@@ -159,8 +159,15 @@
     <div class="container-fluid p-0">
       <div class="cs_location_map">
         <iframe
-          src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d193595.2528001631!2d-74.14448723354508!3d40.69763123329699!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x89c24fa5d33f083b%3A0xc80b8f06e177fe62!2sNew%20York%2C%20NY%2C%20USA!5e0!3m2!1sen!2sbd!4v1698656897982!5m2!1sen!2sbd"
-          allowfullscreen="" loading="lazy" style="width: 100%; height: 500px; border: 0;"></iframe>
+          src="https://maps.google.com/maps?q=Saaluvesa%20Enterprises%20Private%20Limited%2C%20Punjai%20Puliampatti%2C%20Sathyamangalam%2C%20Erode%2C%20Tamil%20Nadu%20638459&t=&z=15&ie=UTF8&iwloc=&output=embed"
+          title="Saaluvesa Enterprises Private Limited location"
+          allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+          style="width: 100%; height: clamp(300px, 55vw, 500px); border: 0; display: block;"></iframe>
+        <div class="text-center py-3">
+          <a href="https://maps.app.goo.gl/gK7DXZfcxnwXErxB7" target="_blank" rel="noopener" class="fw-bold" style="color: #2A48DF;">
+            <i class="fa-solid fa-location-dot me-1"></i>{{ gt('Open in Google Maps') }}
+          </a>
+        </div>
       </div>
     </div>
   </section>
