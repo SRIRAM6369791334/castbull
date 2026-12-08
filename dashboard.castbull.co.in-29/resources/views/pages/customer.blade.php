@@ -6,7 +6,7 @@
 @section('css')
     <link rel="stylesheet" href="{{ URL::asset('assets/libs/gridjs/gridjs.min.css') }}">
     <link rel="stylesheet" href="{{ URL::asset('assets/libs/flatpickr/flatpickr.min.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/css/customer_page.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/customer_page.css') }}?v=2">
 @endsection
 
 @section('content')
@@ -24,12 +24,6 @@
             <div class="card">
                 <div class="card-header bg-transparent border-bottom d-flex justify-content-between align-items-center py-3">
                     <h5 class="card-title mb-0 font-size-16"><i class="mdi mdi-account-group me-2 text-primary"></i>Customers Management</h5>
-                    <div>
-                        <button type="button" class="btn btn-primary add_btn_top_el waves-effect waves-light"
-                            data-bs-toggle="modal" data-bs-target="#addUserModal">
-                            <i class="mdi mdi-account-plus me-1"></i> Add Customer
-                        </button>
-                    </div>
                 </div>
                 <div class="position-relative">
                     <div class="modal-button mt-2">
@@ -870,7 +864,7 @@
     </script>
     <script src="{{ URL::asset('assets/libs/flatpickr/flatpickr.min.js') }}"></script>
 
-    <script src="{{ URL::asset('assets/js/app/CustomersPage.js') }}"></script>
+    <script src="{{ URL::asset('assets/js/app/CustomersPage.js') }}?v=2"></script>
 
     <!-- View Customer & Address Modal -->
     <div class="modal fade" id="viewAddressModal" tabindex="-1" aria-labelledby="viewAddressModalLabel" aria-hidden="true">

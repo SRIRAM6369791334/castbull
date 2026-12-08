@@ -241,15 +241,16 @@ editValidator
 
 const gridNew = new gridjs.Grid({
     columns: [
-        "S.NO",
-        "Name",
-        "Email",
-        "Phone Number",
-        "User Type",
-        "GST Number",
+        { name: "S.NO", width: "8%" },
+        { name: "Name", width: "14%" },
+        { name: "Email", width: "24%" },
+        { name: "Phone Number", width: "13%" },
+        { name: "User Type", width: "11%" },
+        { name: "GST Number", width: "15%" },
         {
             name: "Address",
             sort: false,
+            width: "15%",
         },
     ],
     pagination: {

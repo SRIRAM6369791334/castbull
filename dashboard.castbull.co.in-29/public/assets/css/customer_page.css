@@ -190,3 +190,17 @@ textarea.parsley-error {
 }
 
 /* Parceky css  */
+
+
+/* Customers table: keep long emails / names inside their own column */
+#table-gridjs .gridjs-wrapper { overflow-x: auto; }
+#table-gridjs table.gridjs-table { min-width: 1000px; }
+#table-gridjs td.gridjs-td {
+    overflow-wrap: break-word;
+    white-space: normal;
+}
+#table-gridjs th.gridjs-th .gridjs-th-content {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+}
