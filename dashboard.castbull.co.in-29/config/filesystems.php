@@ -42,6 +42,35 @@ return [
             'visibility' => 'public',
         ],
 
+        'payment-proofs' => [
+            'driver' => 'local',
+            'root' => env('PAYMENT_PROOF_PATH', env('APP_ENV') === 'local'
+                ? base_path('../castbull.co.in-28/storage/app/private/payment-proofs')
+                : storage_path('app/private/payment-proofs')),
+        ],
+
+        'legacy-payment-proofs' => [
+            'driver' => 'local',
+            'root' => public_path('uploads/proof'),
+        ],
+
+        'legacy-website-payment-proofs' => [
+            'driver' => 'local',
+            'root' => env('LEGACY_PAYMENT_PROOF_PATH'),
+        ],
+
+        'website-bulk-artwork' => [
+            'driver' => 'local',
+            'root' => env('BULK_ARTWORK_PATH', env('APP_ENV') === 'local'
+                ? base_path('../castbull.co.in-28/storage/app/public/bulk_orders')
+                : public_path('uploads/bulk_orders')),
+        ],
+
+        'order-artwork' => [
+            'driver' => 'local',
+            'root' => env('ORDER_ASSET_PATH', public_path('uploads')),
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

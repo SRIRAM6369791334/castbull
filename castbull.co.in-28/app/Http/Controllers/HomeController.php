@@ -10,6 +10,7 @@ class HomeController extends Controller
     public function index()
     {
         $bannerImages = BannerImage::all();
-        return view('pages.home', compact('bannerImages'));
+        $featuredSamples = \App\Models\Sample::where('is_active', true)->orderBy('sort_order')->orderBy('id')->take(8)->get();
+        return view('pages.home', compact('bannerImages', 'featuredSamples'));
     }
 }

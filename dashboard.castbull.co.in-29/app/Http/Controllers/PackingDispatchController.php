@@ -55,7 +55,8 @@ class PackingDispatchController extends Controller
                 Mail::to($order->customer->email)->send(new OrderStatusUpdated($order, $status));
             }
 
-            $productDispaths =  ProductOrder::query()->with("product", "orderAddress.area", "customer")->where("payment_status", 1)->where("delivery_status", 2)->where("is_cancelled", "!=", 1)->get();
+            $productDispaths = ProductOrder::with('product', 'orderAddress.area', 'customer')
+                ->where('delivery_status', 2)->where('is_cancelled', '!=', 1)->get();
 
             return response()->json([
                 "message" => "Status update successfully",

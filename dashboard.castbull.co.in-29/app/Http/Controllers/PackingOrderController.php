@@ -51,7 +51,8 @@ class PackingOrderController extends Controller
             $productPackings->user_id = $custometid;
             $productPackings->save();
 
-            $productPackings =  ProductOrder::query()->with("product", "orderAddress.area", "customer")->where("payment_status", 1)->where("delivery_status", 1)->get();
+            $productPackings = ProductOrder::with('product', 'orderAddress.area', 'customer')
+                ->where('delivery_status', 1)->where('is_cancelled', '!=', 1)->get();
 
             $order = ProductOrder::with("customer")->where("order_id", $order_id)->first();
 

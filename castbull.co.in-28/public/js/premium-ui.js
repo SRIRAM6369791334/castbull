@@ -120,40 +120,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // Wishlist Buttons
-        const wishlistBtn = e.target.closest('.cs_heart_btn, .cs_cart_icon i.fa-heart')?.parentElement || e.target.closest('.cs_heart_btn');
-        if (wishlistBtn && (wishlistBtn.classList.contains('cs_heart_btn') || wishlistBtn.querySelector('.fa-heart'))) {
-            e.preventDefault();
-            saaluvesaToast.fire({
-                icon: 'info',
-                title: 'Added to your wishlist!'
-            });
-        }
-
-        // Checkout Button
-        const checkoutBtn = e.target.closest('.cs_btn') && (e.target.textContent.toLowerCase().includes('place order') || e.target.textContent.toLowerCase().includes('pay now'));
-        if (checkoutBtn) {
-            e.preventDefault();
-            saaluvesaAlert.fire({
-                title: 'Confirm Order',
-                text: "Are you sure you want to place this order?",
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonText: 'Yes, Order Now!',
-                cancelButtonText: 'Review Order'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    saaluvesaAlert.fire(
-                        'Ordered!',
-                        'Your order has been placed successfully.',
-                        'success'
-                    ).then(() => {
-                        // In real app, submit form or redirect
-                        window.location.href = '/';
-                    });
-                }
-            });
-        }
     });
 
     // --- 3. Intersection Observer for Reveal Animations ---

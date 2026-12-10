@@ -354,12 +354,12 @@
 
             <div style="flex: 1;"></div>
 
-            <div class="cs_header_btn_group" style="display: none !important;">
-                <input type="text" id="design-name-input" class="cs_header_input" placeholder="{{ gt('Design Name') }}" value="Untitled Design">
+            <div class="cs_header_btn_group">
+                <input type="text" id="design-name-input" class="cs_header_input" aria-label="{{ gt('Design name') }}" placeholder="{{ gt('Design name') }}" value="{{ gt('Untitled Design') }}">
             </div>
 
-            <button class="cs_header_btn" id="save-design-btn" title="{{ gt('Save Draft') }}" style="display: none !important;">
-                <i class="fas fa-save"></i> {{ gt('Save') }}
+            <button type="button" class="cs_header_btn" id="save-design-btn">
+                <i class="fas fa-save"></i> {{ gt('Save Draft') }}
             </button>
             <button class="cs_header_btn accent" id="add-to-cart-btn" style="padding: 0 24px; font-weight: 700;">
                 {{ gt('Get Price & Checkout') }} <i class="fas fa-chevron-right" style="margin-left: 10px;"></i>
@@ -416,9 +416,28 @@
 
                 {{-- ── 1. Product & Size Options (Prominent First Section) ─ --}}
                 <div class="cs_tool_panel active" id="tool-panel-product" style="padding-bottom: 18px; border-bottom: 1.5px solid #e2e8f0; margin-bottom: 20px;">
+                    @isset($product_id)
+                    <div class="cs_drawer_section mb-3">
+                        <label class="cs_drawer_label" for="saved-design-picker">{{ gt('Saved drafts') }}</label>
+                        <select class="cs_drawer_input" id="saved-design-picker">
+                            <option value="">{{ gt('Choose a saved draft') }}</option>
+                            @foreach($drafts ?? [] as $draft)
+                                <option value="{{ $draft->id }}" @selected((string) request('design_id') === (string) $draft->id)>{{ $draft->design_name ?: gt('Untitled Design') }}</option>
+                            @endforeach
+                        </select>
+                        <div id="design-saved-previews" class="d-flex gap-3 mt-2">
+                            <a data-side="front" hidden target="_blank" rel="noopener">{{ gt('Saved front preview') }}</a>
+                            <a data-side="back" hidden target="_blank" rel="noopener">{{ gt('Saved back preview') }}</a>
+                        </div>
+                    </div>
+                    @endisset
                     <div style="font-size: 13px; font-weight: 700; color: #1C30A3; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
                         <span><i class="fas fa-tshirt me-1"></i> 1. {{ gt('Select Size & Quantity') }}</span>
                         <span class="badge" style="background: #e0e7ff; color: #1C30A3; font-size: 10px; font-weight: 700; padding: 4px 8px; border-radius: 6px;">Required</span>
+                    </div>
+                    <div class="cs_drawer_section mb-3">
+                        <label class="cs_drawer_label">{{ gt('Product colour') }}</label>
+                        <div id="color-grid" class="d-flex flex-wrap gap-2" aria-label="{{ gt('Product colour') }}"></div>
                     </div>
                     {{-- Size Selection Grid --}}
                     <div class="cs_drawer_section" style="margin-bottom: 14px;">
@@ -481,7 +500,7 @@
                          aria-label="{{ gt('Click or drag an image here to upload') }}">
                         <i class="fas fa-cloud-upload-alt"></i>
                         <h4>{{ gt('Drop image here') }}</h4>
-                        <p>{{ gt('PNG, JPG, WEBP up to 10MB — no SVG') }}</p>
+                        <p>{{ gt('PNG, JPG, WebP or GIF up to 10 MB') }}</p>
                         {{-- Accept attribute enforced at JS level too --}}
                         <input type="file" id="file-input" hidden accept="image/png,image/jpeg,image/webp,image/gif">
                     </div>
@@ -812,9 +831,9 @@
     <script src="{{ asset('js/design-lab/engines/LayerEngine.js') }}"></script>
     <script src="{{ asset('js/design-lab/engines/TeamEngine.js') }}"></script>
     <script src="{{ asset('js/design-lab/engines/HistoryEngine.js') }}"></script>
-    <script src="{{ asset('js/design-lab/engines/ExportEngine.js') }}"></script>
-    <script src="{{ asset('js/design-lab/engines/ProductEngine.js') }}"></script>
-    <script src="{{ asset('js/design-lab/engines/DraftEngine.js') }}"></script>
+    <script src="{{ asset('js/design-lab/engines/ExportEngine.js') }}?v=2"></script>
+    <script src="{{ asset('js/design-lab/engines/ProductEngine.js') }}?v=2"></script>
+    <script src="{{ asset('js/design-lab/engines/DraftEngine.js') }}?v=2"></script>
     <script src="{{ asset('js/design-lab/core/UIManager.js') }}"></script>
     {{-- Main bootstrapper --}}
     <script src="{{ asset('js/tshirt-customizer.js') }}"></script>

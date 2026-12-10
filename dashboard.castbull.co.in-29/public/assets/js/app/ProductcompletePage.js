@@ -61,9 +61,11 @@ const gridNew = new gridjs.Grid({
             customerName,
             paymentMethodDisplay,
             gridjs.html(
-                productComplete.payment_status == 0
-                    ? `<div class="text-danger" style="font-weight:bold">Not Paid</div>`
-                    : `<div class="text-success" style="font-weight:bold">Paid</div>`
+                productComplete.payment_status == 1
+                    ? '<div class="text-success fw-bold">Paid</div>'
+                    : (productComplete.payment_status == 3
+                        ? '<div class="text-warning fw-bold">Pending</div>'
+                        : '<div class="text-danger fw-bold">Not Paid</div>')
             ),
 
             gridjs.html(
@@ -93,9 +95,9 @@ const gridNew = new gridjs.Grid({
             `),
             gridjs.html(
                 productComplete.payment_proof
-                    ? `<a href="/uploads/proof/${productComplete.payment_proof}" target="_blank">
-                        <img src="/uploads/proof/${productComplete.payment_proof}" style="height: 40px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                       </a>`
+                    ? `<a href="/admin/orders/${encodeURIComponent(productComplete.order_id)}/payment-proof" target="_blank" rel="noopener" title="View payment proof">
+                        <img src="/admin/orders/${encodeURIComponent(productComplete.order_id)}/payment-proof" alt="Payment proof" style="height: 40px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                       </a> <a href="/admin/orders/${encodeURIComponent(productComplete.order_id)}/payment-proof?download=1" class="small">Download</a>`
                     : `<span class="text-muted">No Proof</span>`
             ),
         ];
@@ -191,9 +193,9 @@ function gridjsReRender(productcompletes) {
                     `),
                     gridjs.html(
                         productComplete.payment_proof
-                            ? `<a href="/uploads/proof/${productComplete.payment_proof}" target="_blank">
-                                <img src="/uploads/proof/${productComplete.payment_proof}" style="height: 40px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                               </a>`
+                            ? `<a href="/admin/orders/${encodeURIComponent(productComplete.order_id)}/payment-proof" target="_blank" rel="noopener" title="View payment proof">
+                                <img src="/admin/orders/${encodeURIComponent(productComplete.order_id)}/payment-proof" alt="Payment proof" style="height: 40px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                               </a> <a href="/admin/orders/${encodeURIComponent(productComplete.order_id)}/payment-proof?download=1" class="small">Download</a>`
                             : `<span class="text-muted">No Proof</span>`
                     ),
                 ];

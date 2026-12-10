@@ -106,6 +106,26 @@
         </div>
     </div>
 
+    <div class="modal fade" id="bulkNotesModal" tabindex="-1" aria-labelledby="bulkNotesTitle" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="bulkNotesForm" class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="bulkNotesTitle">Edit internal notes</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <label for="bulk_internal_notes" class="form-label">Internal notes</label>
+                    <textarea class="form-control" id="bulk_internal_notes" name="internal_notes" maxlength="4000" rows="5"></textarea>
+                    <p class="text-danger mt-2 mb-0" role="alert"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary">Save Notes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- View Custom Image Modal -->
     <div class="modal fade" id="imageModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg">
@@ -134,5 +154,5 @@
     <script>
         window.bulkOrders = @json($bulkOrders);
     </script>
-    <script src="{{ URL::asset('assets/js/app/BulkOrdersPage.js') }}"></script>
+    <script src="{{ URL::asset('assets/js/app/BulkOrdersPage.js') }}?v=2"></script>
 @endsection

@@ -25,9 +25,9 @@
           {{ gt('Hand-picked selection of our finest garments for you to experience firsthand') }}
         </p>
         <div class="premium-products-grid">
-          @foreach($samples as $index => $sample)
+          @forelse($samples as $index => $sample)
             <!-- Product Card {{ $index + 1 }} -->
-            <div class="premium-product-card" data-aos="fade-up" data-aos-delay="{{ $index * 100 }}">
+            <div id="sample-{{ $sample->id }}" class="premium-product-card" data-aos="fade-up" data-aos-delay="{{ $index * 100 }}">
               <div class="product-card-inner">
                 <div class="product-image-wrapper">
                   <!-- Floating Top Bar with Category & Batch/Style -->
@@ -108,6 +108,7 @@
                     @endif
                   </div>
 
+                  @if($sample->availableSizes())
                   <button class="add-sample-btn" data-product="{{ json_encode([
                     'id' => $sample->id,
                     'name' => $sample->title,
@@ -119,17 +120,25 @@
                     'features' => $sample->features ?? [],
                     'image' => env('MAIN_URL') . 'images/' . ltrim($sample->image, '/'),
                     'price' => $sample->price,
-                    'sizes' => $sample->sizes ?? ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+                    'sizes' => $sample->availableSizes(),
                     'gsm' => $sample->gsm ?? [],
                     'colors' => $sample->colors ?? []
                   ]) }}">
                     <span class="btn-icon">+</span>
                     <span class="btn-text">{{ gt('Add to Sample Order') }}</span>
                   </button>
+                  @else
+                    <p>{{ gt('No sizes are available for this sample.') }}</p>
+                  @endif
                 </div>
               </div>
             </div>
-          @endforeach
+          @empty
+            <div class="text-center py-5">
+              <p>{{ gt('No samples are available right now.') }}</p>
+              <a href="{{ url('/') }}">{{ gt('Back to Home') }}</a>
+            </div>
+          @endforelse
         </div>
 
       </div>
@@ -2646,7 +2655,7 @@
 
         // Size pills - securely filter out null, undefined, empty
         const rawSizes = Array.isArray(productData.sizes) ? productData.sizes.filter(s => s && typeof s === 'string' && s.trim() !== '') : [];
-        const sizesList = rawSizes.length > 0 ? rawSizes : ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+        const sizesList = rawSizes;
         const sizeOptionsHtml = sizesList.map((size, idx) => {
           const safeSize = String(size).trim();
           const safeId = 'size-' + idx + '-' + safeSize.replace(/[^a-zA-Z0-9]/g, '');

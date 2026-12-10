@@ -864,7 +864,7 @@
     </script>
     <script src="{{ URL::asset('assets/libs/flatpickr/flatpickr.min.js') }}"></script>
 
-    <script src="{{ URL::asset('assets/js/app/CustomersPage.js') }}?v=2"></script>
+    <script src="{{ URL::asset('assets/js/app/CustomersPage.js') }}?v=5"></script>
 
     <!-- View Customer & Address Modal -->
     <div class="modal fade" id="viewAddressModal" tabindex="-1" aria-labelledby="viewAddressModalLabel" aria-hidden="true">

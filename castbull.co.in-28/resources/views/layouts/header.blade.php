@@ -41,7 +41,7 @@
         <div class="cs_main_header_in">
           <div class="cs_main_header_left">
             <a class="cs_site_branding" href="/">
-              <img src="img/logo.png" alt="Logo" class="headerimage" />
+              <img src="{{ asset('img/logo.png') }}" alt="Logo" class="headerimage" />
             </a>
           </div>
           <div class="cs_main_header_center">

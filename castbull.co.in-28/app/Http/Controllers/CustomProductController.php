@@ -25,7 +25,7 @@ class CustomProductController extends Controller
      */
     public function show($id)
     {
-        $product = Customproduct::find($id);
+        $product = Customproduct::active()->find($id);
 
         if (!$product) {
             return response()->json([
@@ -54,7 +54,7 @@ class CustomProductController extends Controller
      */
     public function getDesignerDataFixed($id)
     {
-        $product = Customproduct::with(['colors.images'])->find($id);
+        $product = Customproduct::active()->with(['colors.images'])->find($id);
 
         if (!$product) {
             return response()->json([
@@ -124,6 +124,7 @@ class CustomProductController extends Controller
 
                 return [
                     'id' => $color->id,
+                    'catalogue_color_id' => $color->id,
                     'color_name' => $color->color_name,
                     'color_code' => $color->color_code,
                     'views' => $views

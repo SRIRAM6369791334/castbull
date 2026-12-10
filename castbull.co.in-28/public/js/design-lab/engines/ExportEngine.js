@@ -112,6 +112,19 @@ class ExportEngine extends DesignLab.BaseEngine {
             const designData = await this._prepareDesignData();
             designData.status = 'draft';
             await this._saveDesign(designData);
+            const url = new URL(window.location.href);
+            url.searchParams.set('design_id', this.designId);
+            window.history.replaceState(null, '', url);
+            const picker = document.getElementById('saved-design-picker');
+            if (picker) {
+                let option = [...picker.options].find(item => item.value === String(this.designId));
+                if (!option) {
+                    option = new Option('', this.designId);
+                    picker.add(option);
+                }
+                option.textContent = designData.design_name;
+                picker.value = this.designId;
+            }
             this.bus.emit('ui:notify', { msg: 'Design saved!', icon: 'success' });
         } catch (err) {
             this.bus.emit('ui:notify', { msg: 'Save failed: ' + err.message, icon: 'error' });
@@ -125,7 +138,7 @@ class ExportEngine extends DesignLab.BaseEngine {
         const canvases = this.canvasManager.canvases;
         const mainCanvas = this.canvasManager.getCanvas();
         const productId = document.getElementById('customproduct_id')?.value;
-        const colorId = this.app.productEngine?.activeColorId || null;
+        const colorId = this.app.productEngine?.getSelectedCatalogueColorId() ?? null;
 
         const views = ['front', 'back', 'right-shoulder', 'left-shoulder'];
         const previews = {};
@@ -239,6 +252,7 @@ class ExportEngine extends DesignLab.BaseEngine {
         return {
             customproduct_id: productId,
             product_color_id: colorId,
+            product_color: this.app.productEngine?.getSelectedColor() || 'Default',
             product_size: this.app.productEngine?.getSelectedSize() || 'M',
             canvas_width: mainCanvas?.width,
             canvas_height: mainCanvas?.height,
@@ -297,6 +311,9 @@ class ExportEngine extends DesignLab.BaseEngine {
         });
         const result = await res.json().catch(() => ({}));
         if (!res.ok) {
+            if (result.errors?.product_color) {
+                await this.app.productEngine?.refreshColors().catch(() => {});
+            }
             const msg = result?.message || (result?.errors ? Object.values(result.errors).flat().join(', ') : `Save design failed (HTTP ${res.status})`);
             throw new Error(msg);
         }
@@ -337,6 +354,9 @@ class ExportEngine extends DesignLab.BaseEngine {
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
+            if (json.errors?.product_color) {
+                await this.app.productEngine?.refreshColors().catch(() => {});
+            }
             // Surface exact validation message if available
             const msg = json?.message || (json?.errors ? Object.values(json.errors).flat().join(', ') : `Add to cart failed (HTTP ${res.status})`);
             throw new Error(msg);

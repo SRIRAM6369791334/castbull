@@ -20,7 +20,7 @@ class BankDetailController extends Controller
             'description' => 'nullable|string',
         ]);
 
-        BankDetail::create($request->all());
+        BankDetail::create($this->bankFields($request));
 
         return redirect()->back()->with('success', 'Bank details added successfully!');
     }
@@ -33,7 +33,7 @@ class BankDetailController extends Controller
         ]);
 
         $bankDetail = BankDetail::findOrFail($id);
-        $bankDetail->update($request->all());
+        $bankDetail->update($this->bankFields($request));
 
         return redirect()->back()->with('success', 'Bank details updated successfully!');
     }
@@ -44,5 +44,19 @@ class BankDetailController extends Controller
         $bankDetail->delete();
 
         return redirect()->back()->with('success', 'Bank details deleted successfully!');
+    }
+
+    private function bankFields(Request $request): array
+    {
+        $fields = $request->all();
+        if (array_key_exists('description', $fields)) {
+            $raw = $fields['description'] ?? '';
+            $text = html_entity_decode(strip_tags($raw), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if (!preg_match('/[^\s\p{Z}]/u', $text) && !preg_match('/<img\b/i', $raw)) {
+                $fields['description'] = null;
+            }
+        }
+
+        return $fields;
     }
 }

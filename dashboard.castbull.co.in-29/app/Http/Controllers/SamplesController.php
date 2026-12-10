@@ -23,7 +23,7 @@ class SamplesController extends Controller
             'description' => 'required|string',
             'badge' => 'required|string|max:255',
             'badge_type' => 'required|string|max:255',
-            'price' => 'required|numeric',
+            'price' => 'required|numeric|min:0',
             'sizes' => 'required|string', // Expecting comma-separated or JSON string
             'features' => 'required|string', // Expecting comma-separated or JSON string
             'is_active' => 'required|integer',
@@ -35,6 +35,8 @@ class SamplesController extends Controller
 
         $data = $request->all();
         $data['stocks'] = 999999;
+        $data['sizes'] = $this->validatedOptions(explode(',', $request->sizes), 'sizes');
+        $data['colors'] = $this->validatedOptions(is_array($request->colors) ? $request->colors : explode(',', $request->colors), 'colors');
 
         if ($request->hasFile('image')) {
             $imageName = time() . '.' . $request->image->extension();
@@ -43,10 +45,8 @@ class SamplesController extends Controller
         }
 
         // Handle JSON fields if they come as strings
-        $data['sizes'] = explode(',', $request->sizes);
         $data['features'] = explode(',', $request->features);
         $data['gsm'] = explode(',', $request->gsm);
-        $data['colors'] = is_array($request->colors) ? $request->colors : explode(',', $request->colors);
 
         Sample::create($data);
 
@@ -68,7 +68,7 @@ class SamplesController extends Controller
             'description' => 'required|string',
             'badge' => 'required|string|max:255',
             'badge_type' => 'required|string|max:255',
-            'price' => 'required|numeric',
+            'price' => 'required|numeric|min:0',
             'sizes' => 'required|string',
             'features' => 'required|string',
             'is_active' => 'required|integer',
@@ -80,22 +80,23 @@ class SamplesController extends Controller
 
         $data = $request->all();
         $data['stocks'] = 999999;
+        $data['sizes'] = $this->validatedOptions(explode(',', $request->sizes), 'sizes');
+        $data['colors'] = $this->validatedOptions(is_array($request->colors) ? $request->colors : explode(',', $request->colors), 'colors');
 
         if ($request->hasFile('image')) {
-            if (File::exists(public_path($sample->image))) {
-                File::delete(public_path($sample->image));
-            }
+            $previousImage = $sample->image;
             $imageName = time() . '.' . $request->image->extension();
             $request->image->move(public_path('images/samples'), $imageName);
             $data['image'] = 'samples/' . $imageName;
         }
 
-        $data['sizes'] = explode(',', $request->sizes);
         $data['features'] = explode(',', $request->features);
         $data['gsm'] = explode(',', $request->gsm);
-        $data['colors'] = is_array($request->colors) ? $request->colors : explode(',', $request->colors);
 
         $sample->update($data);
+        if (isset($previousImage) && $previousImage !== $sample->image) {
+            $this->deleteUnusedSampleImage($previousImage);
+        }
 
         $samples = Sample::orderBy('sort_order', 'asc')->get();
         return response()->json([
@@ -104,20 +105,38 @@ class SamplesController extends Controller
         ]);
     }
 
+    private function validatedOptions(array $values, string $field): array
+    {
+        $options = array_values(array_filter(array_map('trim', array_filter($values, 'is_string')), 'strlen'));
+        if (!$options || count(array_unique(array_map('mb_strtolower', $options))) !== count($options)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                $field => "Enter at least one option for {$field} and remove duplicates.",
+            ]);
+        }
+
+        return $options;
+    }
+
     public function destroy($id)
     {
         $sample = Sample::findOrFail($id);
 
-        if (File::exists(public_path($sample->image))) {
-            File::delete(public_path($sample->image));
-        }
-
+        $image = $sample->image;
         $sample->delete();
+        $this->deleteUnusedSampleImage($image);
 
         $samples = Sample::orderBy('sort_order', 'asc')->get();
         return response()->json([
             'message' => 'Sample Deleted Successfully',
             'samples' => $samples
         ]);
+    }
+
+    private function deleteUnusedSampleImage(?string $image): void
+    {
+        if ($image && preg_match('~\Asamples/[a-z0-9_.-]+\.(?:jpe?g|png|webp)\z~i', $image)
+            && !Sample::where('image', $image)->exists()) {
+            File::delete(public_path('images/'.$image));
+        }
     }
 }

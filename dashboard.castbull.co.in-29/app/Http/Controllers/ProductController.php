@@ -932,7 +932,10 @@ class ProductController extends Controller
             $item = new \stdClass();
             $item->product = $bulkOrder->product ?? (object) ['product_name' => 'Bulk Order - ' . str_replace('_', ' ', $bulkOrder->product_type)];
             $item->productVarient = (object) ['offer_price' => 0, 'product_quantity' => ''];
-            $item->quantity = $bulkOrder->quantity;
+            $item->id = 'bulk';
+            $item->size_value = $bulkOrder->final_size;
+            $item->color_value = $bulkOrder->final_color;
+            $item->quantity = $bulkOrder->final_qty ?? $bulkOrder->quantity;
             $products = collect([$item]);
         } else {
             $order = ProductOrder::query()->with(['customer', 'orderAddress.state'])->where("order_id", $orderId)->orWhere('id', $orderId)->first();
@@ -959,11 +962,15 @@ class ProductController extends Controller
         }
 
         if ($request->has('custom_products') && is_array($request->input('custom_products')) && count($request->input('custom_products')) > 0) {
+            $orderedItems = $products->keyBy('id');
             $products = collect();
             foreach ($request->input('custom_products') as $pIndex => $pItem) {
                 if (empty(trim($pItem['name'] ?? ''))) continue;
                 $pObj = new \stdClass();
                 $pObj->id = $pItem['id'] ?? ('p_' . $pIndex);
+                $original = $orderedItems->get($pObj->id);
+                $pObj->size_value = $original->size_value ?? null;
+                $pObj->color_value = $original->color_value ?? null;
                 $pObj->product_name = $pItem['name'];
                 $pObj->quantity = (float)($pItem['quantity'] ?? 1);
                 $pObj->product_rate = (float)($pItem['price'] ?? 0);
@@ -987,7 +994,15 @@ class ProductController extends Controller
             $invoiceNumber = 'INV-' . $datePart . '-' . $incrementPart;
         }
 
-        return view('invoicePages.export_packing_list', compact('products', 'order', 'invoiceData', 'invoiceNumber', 'labels'));
+        $isPdf = $request->boolean('download');
+        $data = compact('products', 'order', 'invoiceData', 'invoiceNumber', 'labels', 'isPdf');
+        if ($isPdf) {
+            $filename = 'Packing_List_'.preg_replace('/[^a-zA-Z0-9_-]/', '_', $order->order_id).'.pdf';
+            return \Barryvdh\DomPDF\Facade\Pdf::loadView('invoicePages.export_packing_list', $data)
+                ->setPaper('a4')->download($filename);
+        }
+
+        return view('invoicePages.export_packing_list', $data);
     }
 
     private function getExportTranslations($locale = 'en')
@@ -1328,7 +1343,8 @@ class ProductController extends Controller
                     "delivery_status" => $status
                 ]);
 
-            $productOrders =  ProductOrder::query()->with("product", "orderAddress.area", "customer")->where("payment_status", 'Paid')->get();
+            $productOrders = ProductOrder::with('product', 'orderAddress.area', 'customer')
+                ->where('delivery_status', 0)->where('is_cancelled', '!=', 1)->orderByDesc('id')->get();
 
             $order = ProductOrder::with("customer")->where("order_id", $order_id)->first();
 

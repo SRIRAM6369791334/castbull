@@ -8,10 +8,8 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>Saaluvesa Enterprises Private Limited</title>
   <!-- Favicon -->
-  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=3">
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=3">
-  <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png?v=3">
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3">
+  <link rel="icon" type="image/jpeg" href="/img/logo.jpeg?v=2">
+  <link rel="shortcut icon" type="image/jpeg" href="/img/logo.jpeg?v=2">
   <!-- Plugins css -->
   <link rel="stylesheet" href="/css/bootstrap.min.css">
   <link rel="stylesheet" href="/css/fontawesome.min.css">
@@ -198,7 +196,7 @@
   <!-- Start Preloader -->
   <div class="cs_perloader">
     <div class="cs_perloader_in">
-      <img src="/img/saaluvesa-logo.png" alt="Logo" class="cs_loader_logo">
+      <img src="/img/logo.png" alt="Logo" class="cs_loader_logo">
       <!-- <span class="cs_perloader_text">{{ gt('Welcome to saaluvesa. Loading...') }}</span> -->
     </div>
   </div>
@@ -207,7 +205,7 @@
   <!-- Global Action Loader Overlay -->
   <div id="global-loader" class="global-loader-overlay" style="display:none;">
     <div class="global-loader-container">
-      <img src="/img/saaluvesa-logo.png" alt="Logo" class="global-loader-logo">
+      <img src="/img/logo.png" alt="Logo" class="global-loader-logo">
       <div class="global-loader-spinner">
         <div class="global-spinner-ring"></div>
       </div>
@@ -237,9 +235,10 @@
     @yield('content')
   </div>
  
+  @php $publicContact = \App\Models\ContactSetting::publicDetails(); @endphp
   @include('layouts.footer')
   <!-- Start WhatsApp floating button -->
-  <a href="https://wa.me/919488410884" target="_blank" class="whatsapp_float_btn" aria-label="Chat on WhatsApp">
+  <a href="https://wa.me/{{ $publicContact['whatsapp'] }}" target="_blank" rel="noopener" class="whatsapp_float_btn" aria-label="Chat on WhatsApp">
     <i class="fa-brands fa-whatsapp"></i>
   </a>
   <!-- End WhatsApp floating button -->
@@ -257,7 +256,7 @@
   <script src="/js/isotope.pkg.min.js"></script>
   <script src="/js/jquery-ui.min.js"></script>
   <script src="/js/animated-headline.js"></script>
-  <script src="/js/main.js"></script>
+  <script src="/js/main.js?v=2"></script>
   <script src="/js/design-gallery.js"></script>
    <script src="/js/categories.js"></script>
     <!-- SweetAlert2 -->
@@ -291,7 +290,7 @@
         @endif
       });
     </script>
-   <script src="/js/premium-ui.js"></script>
+   <script src="/js/premium-ui.js?v=3"></script>
    <script>
      // Global Loader Helper Functions
      function showLoader(text) {

@@ -758,7 +758,7 @@
                 cancelButtonText: "{{ gt('Maybe Later') }}"
             }).then((result) => {
                 if (result.isConfirmed) {
-                    window.location.href = "{{ route('login') }}";
+                    window.location.href = "{{ route('login', ['return_to' => 'bulk-order']) }}";
                 }
             });
             return false;

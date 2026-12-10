@@ -239,48 +239,48 @@ editValidator
         editUserFormSubmit(event);
     });
 
+function customerGridRows(users) {
+    return users.map((user, index) => [
+        index + 1,
+        user.name || 'N/A',
+        user.email || 'N/A',
+        user.effective_phone_number || 'N/A',
+        user.user_type || 'N/A',
+        user.gst_number?.trim().toUpperCase() || 'N/A',
+        user.id,
+    ]);
+}
+
 const gridNew = new gridjs.Grid({
     columns: [
         { name: "S.NO", width: "8%" },
         { name: "Name", width: "14%" },
         { name: "Email", width: "24%" },
-        { name: "Phone Number", width: "13%" },
-        { name: "User Type", width: "11%" },
-        { name: "GST Number", width: "15%" },
         {
-            name: "Address",
-            sort: false,
-            width: "15%",
+            name: "Phone Number", width: "13%",
+            formatter: phone => phone === 'N/A' ? phone : gridjs.h('a', {href: 'tel:' + phone}, phone),
+        },
+        {
+            name: "User Type", width: "11%",
+            formatter: type => gridjs.h('strong', {className: 'text-warning'}, type),
+        },
+        {
+            name: "GST Number", width: "15%",
+            formatter: gst => gridjs.h('span', {className: gst === 'N/A' ? 'text-muted small' : 'badge bg-light text-primary border font-monospace px-2 py-1'}, gst),
+        },
+        {
+            name: "Address", sort: false, width: "15%",
+            formatter: id => gridjs.h('button', {
+                type: 'button', className: 'btn btn-sm btn-info view_address_btn', 'data-userid': id,
+            }, 'View Address'),
         },
     ],
     pagination: {
         limit: 10,
     },
-    sort: !0,
-    search: !0,
-    data: (window.users || []).map((user, index) => {
-        const gstHtml = user.gst_number && user.gst_number.trim() !== ''
-            ? `<span class="badge bg-light text-primary border font-monospace px-2 py-1" style="font-size: 11px; letter-spacing: 0.5px;">${user.gst_number.toUpperCase()}</span>`
-            : `<span class="text-muted small">N/A</span>`;
-
-        const addressBtnHtml = `<button type="button" class="btn btn-sm btn-info view_address_btn" data-userid="${user.id}" style="background-color: #038edc; border-color: #038edc; color: #fff;">
-            <i class="mdi mdi-eye-outline me-1"></i> View Address
-        </button>`;
-
-        return [
-            index + 1,
-            gridjs.html(`${user.name}`),
-            user.email || 'N/A',
-            gridjs.html(
-                `<a href="tel:${user.effective_phone_number}">${user.effective_phone_number}</a>`
-            ),
-            gridjs.html(
-                `<div style="font-weight:bold; color: #ff9800;">${user.user_type || 'N/A'}</div>`
-            ),
-            gridjs.html(gstHtml),
-            gridjs.html(addressBtnHtml),
-        ];
-    }),
+    sort: true,
+    search: true,
+    data: customerGridRows(window.users || []),
     style: {
         table: {
             border: "1px solid #ccc",
@@ -303,37 +303,66 @@ const gridNew = new gridjs.Grid({
 // assign button click function
 gridNew.render(document.getElementById("table-gridjs"));
 
+let customerAddressModal;
+document.addEventListener('click', event => {
+    if (event.target.closest('#viewAddressModal [data-bs-dismiss="modal"]')) {
+        customerAddressModal?.hide();
+    }
+});
+
+$(document).on('click', '.view_address_btn', async function () {
+    const customer = (window.users || []).find(user => Number(user.id) === Number(this.dataset.userid));
+    if (!customer) return;
+
+    const modal = document.getElementById('viewAddressModal');
+    const content = document.getElementById('view_addresses_container');
+    const empty = document.getElementById('view_address_empty');
+    const count = document.getElementById('view_address_count_badge');
+    const customerId = String(customer.id);
+    modal.dataset.customerId = customerId;
+    document.getElementById('view_customer_email').textContent = customer.email || 'N/A';
+    document.getElementById('view_customer_phone').textContent = customer.effective_phone_number || 'N/A';
+    document.getElementById('view_customer_type').textContent = customer.user_type || 'Customer';
+    document.getElementById('view_customer_gst').textContent = customer.gst_number || 'Not Provided';
+    content.textContent = 'Loading addresses…';
+    empty.classList.add('d-none');
+    count.textContent = '';
+    customerAddressModal ??= new bootstrap.Modal(modal);
+    customerAddressModal.show();
+
+    try {
+        const response = await fetch(`/customers/${encodeURIComponent(customerId)}/addresses`, {
+            headers: {Accept: 'application/json'},
+        });
+        if (!response.ok) throw new Error('Address request failed');
+        const {addresses, default_address_id: defaultId} = await response.json();
+        if (modal.dataset.customerId !== customerId) return;
+        content.replaceChildren();
+        count.textContent = `${addresses.length} ${addresses.length === 1 ? 'Address' : 'Addresses'}`;
+        empty.classList.toggle('d-none', addresses.length > 0);
+        for (const address of addresses) {
+            const entry = document.createElement('div');
+            entry.className = 'col-md-6 border rounded p-3';
+            entry.style.whiteSpace = 'pre-line';
+            entry.textContent = [
+                Number(address.id) === Number(defaultId) ? 'Default address' : null,
+                address.address_username, address.address_line_one, address.address_line_two,
+                [address.city, address.state, address.pincode, address.country].filter(Boolean).join(', '),
+            ].filter(Boolean).join('\n');
+            content.append(entry);
+        }
+    } catch {
+        if (modal.dataset.customerId === customerId) content.textContent = 'Could not load addresses. Try again.';
+    }
+});
+
 function gridjsReRender(users) {
     window.users = users;
     if (gridNew) gridNew.config.plugin.remove("pagination");
     if (gridNew) gridNew.config.plugin.remove("search");
     gridNew
         .updateConfig({
-            data: users.map((user, index) => {
-                const gstHtml = user.gst_number && user.gst_number.trim() !== ''
-                    ? `<span class="badge bg-light text-primary border font-monospace px-2 py-1" style="font-size: 11px; letter-spacing: 0.5px;">${user.gst_number.toUpperCase()}</span>`
-                    : `<span class="text-muted small">N/A</span>`;
-
-                const addressBtnHtml = `<button type="button" class="btn btn-sm btn-info view_address_btn" data-userid="${user.id}" style="background-color: #038edc; border-color: #038edc; color: #fff;">
-                    <i class="mdi mdi-eye-outline me-1"></i> View Address
-                </button>`;
-
-                return [
-                    index + 1,
-                    gridjs.html(
-                        `<a href="customers/${user.user_id}" >${user.name} </a>`
-                    ),
-                    user.email || 'N/A',
-                    gridjs.html(
-                        `<a href="tel:${user.effective_phone_number}">${user.effective_phone_number}</a>`
-                    ),
-                    gridjs.html(
-                        `<div style="font-weight:bold; color: #ff9800;">${user.user_type || 'N/A'}</div>`
-                    ),
-                    gridjs.html(gstHtml),
-                    gridjs.html(addressBtnHtml),
-                ];
-            }),
+            data: customerGridRows(users),
         })
         .forceRender();
 }

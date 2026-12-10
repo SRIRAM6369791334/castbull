@@ -53,7 +53,7 @@ class PackingDeliveryController extends Controller
                 Mail::to($order->customer->email)->send(new OrderStatusUpdated($order, $status));
             }
 
-            $productDeliverys =  ProductOrder::query()->with("product", "orderAddress.area", "customer")->where("payment_status", 1)->where("delivery_status", 3)->get();
+            $productDeliverys = ProductOrder::with('product', 'orderAddress.area', 'customer')->where('delivery_status', 3)->get();
 
             return response()->json([
                 "message" => "Status update successfully",

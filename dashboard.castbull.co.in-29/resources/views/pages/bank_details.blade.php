@@ -121,7 +121,7 @@
                             <input type="text" class="form-control" name="bank_country" placeholder="e.g. United States, India" required>
                         </div>
                         <div class="mb-3">
-                            <label for="description" class="form-label">Bank Details / Description*</label>
+                            <label for="summernote-add" class="form-label">Bank Details / Description</label>
                             <textarea id="summernote-add" name="description"></textarea>
                         </div>
                     </div>
@@ -150,7 +150,7 @@
                             <input type="text" class="form-control" id="edit_bank_country" name="bank_country" required>
                         </div>
                         <div class="mb-3">
-                            <label for="edit_description" class="form-label">Bank Details / Description*</label>
+                            <label for="summernote-edit" class="form-label">Bank Details / Description</label>
                             <textarea id="summernote-edit" name="description"></textarea>
                         </div>
                     </div>

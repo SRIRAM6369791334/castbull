@@ -315,7 +315,7 @@
         // Slick Active Code
         $slickActive.slick({
           centerMode: centerVar,
-          autoplay: autoPlayVar,
+          autoplay: Boolean(autoPlayVar) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
           dots: paginaiton,
           speed: speedVar,
           infinite: loopVar,

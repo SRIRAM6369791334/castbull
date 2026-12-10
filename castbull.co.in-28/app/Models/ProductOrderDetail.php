@@ -11,10 +11,12 @@ class ProductOrderDetail extends Model
     protected $fillable = [
         'order_id',
         'product_id',
+        'product_varient_id',
         'product_name',
         'product_image',
         'product_rate',
         'quantity',
+        'stock_debit',
         'product_total',
         'size_value',
         'color_value',
@@ -39,5 +41,6 @@ class ProductOrderDetail extends Model
     protected $casts = [
         'product_rate' => 'decimal:2',
         'product_total' => 'decimal:2',
+        'stock_debit' => 'array',
     ];
 }

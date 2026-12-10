@@ -71,10 +71,10 @@ class ProductEngine extends DesignLab.BaseEngine {
                             const conf = parsed[viewKey];
                             if (conf && conf.enabled !== false) {
                                 const targetKey = viewKey === 'left' ? 'left-shoulder' : (viewKey === 'right' ? 'right-shoulder' : viewKey);
-                                const x = Math.round(((conf.left || 25) / 100) * containerWidth);
-                                const y = Math.round(((conf.top || 25) / 100) * containerHeight);
-                                const w = Math.round(((conf.width || 40) / 100) * containerWidth);
-                                const h = Math.round(((conf.height || 40) / 100) * containerHeight);
+                                const x = Math.round(((conf.left ?? 25) / 100) * containerWidth);
+                                const y = Math.round(((conf.top ?? 25) / 100) * containerHeight);
+                                const w = Math.round(((conf.width ?? 40) / 100) * containerWidth);
+                                const h = Math.round(((conf.height ?? 40) / 100) * containerHeight);
                                 this._printAreaRects[targetKey] = { x, y, width: w, height: h, label: conf.label };
                             }
                         });
@@ -207,16 +207,30 @@ class ProductEngine extends DesignLab.BaseEngine {
         const grid = document.getElementById('color-grid'); // matches Blade ID
         if (!grid) return;
 
-        grid.innerHTML = (this.productData.colors || []).map(color => `
-            <div class="cs_color_item ${this.activeColorId === color.id ? 'active' : ''}"
-                 data-id="${color.id}"
-                 style="background-color:${color.color_code}"
-                 title="${color.color_name}"></div>
-        `).join('');
+        grid.replaceChildren(...(this.productData.colors || []).map(color => {
+            const button = document.createElement('button');
+            const selected = String(this.activeColorId) === String(color.id);
+            button.type = 'button';
+            button.className = 'btn btn-sm btn-outline-primary' + (selected ? ' active' : '');
+            button.textContent = color.color_name;
+            button.setAttribute('aria-pressed', String(selected));
+            button.addEventListener('click', () => {
+                this._applyColor(color.id);
+                grid.querySelector('[aria-pressed="true"]')?.focus();
+            });
+            return button;
+        }));
+    }
 
-        grid.querySelectorAll('.cs_color_item').forEach(el => {
-            el.addEventListener('click', () => this._applyColor(el.dataset.id));
-        });
+    async refreshColors() {
+        const response = await fetch(`/api/customproducts/${this.productId}/designer-data-v2`, {cache: 'no-store'});
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!data.success || !Array.isArray(data.colors)) return;
+        this.productData.colors = data.colors;
+        const selected = data.colors.find(color => String(color.id) === String(this.activeColorId));
+        this._applyColor((selected || data.colors[0])?.id);
+        document.getElementById('color-grid')?.querySelector('button')?.focus();
     }
 
     /* ── Apply color ──────────────────────────────────────────────── */
@@ -658,6 +672,10 @@ class ProductEngine extends DesignLab.BaseEngine {
     }
     getSelectedColor() {
         return this.productData?.colors?.find(c => String(c.id) === String(this.activeColorId))?.color_name || 'Default';
+    }
+
+    getSelectedCatalogueColorId() {
+        return this.productData?.colors?.find(c => String(c.id) === String(this.activeColorId))?.catalogue_color_id ?? null;
     }
     getExtraPrice() {
         const extraPrice = parseFloat(this.productData?.extra_element_price) || 0;

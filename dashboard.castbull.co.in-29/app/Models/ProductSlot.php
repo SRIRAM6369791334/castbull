@@ -9,6 +9,8 @@ class ProductSlot extends Model
 {
     use HasFactory;
 
+    protected $casts = ['stock_debit' => 'array'];
+
     protected $fillable = [
         'delivery_date',
         'order_id',

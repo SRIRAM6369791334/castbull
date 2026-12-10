@@ -66,6 +66,7 @@ Route::middleware(['auth'])->group(function () {
 
     // Customer Page
     Route::resource("customers", UserController::class)->only(["index", "store"]);
+    Route::get('customers/{customer}/addresses', [UserController::class, 'addresses'])->name('customers.addresses');
     Route::get("customers/{customerId}", [UserController::class, "edit"])->name("customers.edit");
     Route::post("updateUser/{userId}", [UserController::class, "update"])->name("customers.update");
     Route::post("destroyUser/{userId}", [UserController::class, "destroy"])->name("customers.destroy");
@@ -350,6 +351,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('bulk-orders', [BulkOrderController::class, 'index'])->name('bulk-orders.index');
     Route::post('bulk-orders/update-status', [BulkOrderController::class, 'updateStatus'])->name('bulk-orders.update-status');
     Route::post('bulk-orders/update-details', [BulkOrderController::class, 'updateDetails'])->name('bulk-orders.update-details');
+    Route::patch('bulk-orders/{order}/notes', [BulkOrderController::class, 'updateNotes'])->name('bulk-orders.update-notes');
+    Route::get('bulk-orders/{order}/artwork', [BulkOrderController::class, 'artwork'])->name('bulk-orders.artwork');
     Route::get('/currency-test', [\App\Http\Controllers\CurrencyController::class, 'index']);
     Route::get('/currency/convert', [\App\Http\Controllers\CurrencyController::class, 'convert']);
     Route::post('/currency/switch', [\App\Http\Controllers\CurrencyController::class, 'switchCurrency'])->name('currency.switch');
@@ -357,6 +360,7 @@ Route::middleware(['auth'])->group(function () {
 
     // Design Assets Download
     Route::get('/order-assets/zip/{orderId}', [OrderAssetsController::class, 'downloadZip'])->name('order-assets.zip');
+    Route::get('/admin/orders/{orderId}/payment-proof', [OrderController::class, 'paymentProof'])->name('admin.orders.payment-proof');
     Route::get('/order-assets/file', [OrderAssetsController::class, 'downloadFile'])->name('order-assets.file');
     Route::get('/admin/orders/slot/{slotId}/download-customization-zip', [ProductOrdersController::class, 'downloadCustomizationZip'])->name('admin.orders.download-zip');
     Route::get('/admin/orders/slot/{slotId}/specsheet-pdf', [ProductOrdersController::class, 'downloadSpecSheetPdf'])->name('admin.orders.specsheet-pdf');

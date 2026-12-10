@@ -24,6 +24,14 @@ class DraftEngine extends DesignLab.BaseEngine {
 
     /* ── Restore: call during init (async) ────────────────────────── */
     async restore() {
+        this._startListening();
+        const picker = document.getElementById('saved-design-picker');
+        picker?.addEventListener('change', () => {
+            if (!picker.value) return;
+            const url = new URL(window.location.href);
+            url.searchParams.set('design_id', picker.value);
+            window.location.assign(url);
+        });
         const designId = document.getElementById('design_id')?.value;
         if (designId) {
             this.bus.emit('ui:notify', { msg: 'Loading your design…', icon: 'info' });
@@ -32,15 +40,18 @@ class DraftEngine extends DesignLab.BaseEngine {
                     headers: { 'Accept': 'application/json' }
                 });
                 const data = await res.json();
-                if (data.success && data.design) {
+                if (res.ok && data.success && String(data.design?.customproduct_id) === document.getElementById('customproduct_id')?.value) {
                     await this._loadDesignData(data.design);
                     this.bus.emit('ui:notify', { msg: 'Design loaded successfully.', icon: 'success' });
-                    this._startListening();
                     return;
                 }
             } catch (err) {
                 console.warn('[DraftEngine] Backend restore failed:', err);
             }
+            this.bus.emit('ui:notify', { msg: 'This saved draft could not be opened. Choose a different draft.', icon: 'error' });
+            document.getElementById('save-design-btn').disabled = true;
+            document.getElementById('add-to-cart-btn').disabled = true;
+            return;
         }
 
         const key = this._key();
@@ -63,8 +74,6 @@ class DraftEngine extends DesignLab.BaseEngine {
         this.bus.emit('ui:notify', { msg: 'Your previous draft has been restored.', icon: 'info' });
         console.info('[DraftEngine] Draft restored from localStorage.');
 
-        // Start listening for new changes after restore
-        this._startListening();
     }
 
     async _loadDesignData(data) {
@@ -79,6 +88,20 @@ class DraftEngine extends DesignLab.BaseEngine {
         if (data.design_name) {
             const nameInput = document.getElementById('design-name-input');
             if (nameInput) nameInput.value = data.design_name;
+        }
+
+        const savedColor = this.app.productEngine?.productData?.colors?.find(color =>
+            data.product_color_id ? String(color.catalogue_color_id) === String(data.product_color_id) : color.color_name === data.product_color);
+        if (savedColor) {
+            this.app.productEngine._applyColor(savedColor.id);
+        }
+
+        for (const side of ['front', 'back']) {
+            const link = document.querySelector('#design-saved-previews [data-side="'+side+'"]');
+            if (link && data['preview_'+side]) {
+                link.href = data['preview_'+side];
+                link.hidden = false;
+            }
         }
 
         const views = Object.keys(draft);

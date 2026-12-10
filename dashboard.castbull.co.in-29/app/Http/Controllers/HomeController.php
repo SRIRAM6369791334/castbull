@@ -84,12 +84,12 @@ class HomeController extends Controller
         $productOrders =  ProductOrder::query()->with('product', 'orderAddress.area', 'customer.area')->whereIn('payment_status', [1, 2, 3])->where('delivery_status', 0)->orderByDesc('id')->limit('5')->get();
 
         $billing = ProductOrder::query()->where('payment_status', 'Paid')->where('delivery_status', 0)->count();
-        $pending = ProductOrder::query()->where('payment_status', 'Paid')->where('delivery_status', 1)->count();
+        $pending = ProductOrder::query()->where('delivery_status', 1)->where('is_cancelled', '!=', 1)->count();
 
-        $dispatch = ProductOrder::query()->where('payment_status', 'Paid')->where('delivery_status', 2)->count();
-        $delivery = ProductOrder::query()->where('payment_status', 'Paid')->where('delivery_status', 3)->count();
+        $dispatch = ProductOrder::where('delivery_status', 2)->where('is_cancelled', '!=', 1)->count();
+        $delivery = ProductOrder::where('delivery_status', 3)->count();
         $ordersum = ProductOrder::query()->whereIn('payment_status', [0, 1, 2, 3])->count();
-        $productOrdercompleteCount  = ProductOrder::query()->whereIn('payment_status', [1, 2, 3])->where('delivery_status', 4)->count();
+        $productOrdercompleteCount = ProductOrder::whereIn('payment_status', [1, 3])->where('delivery_status', 4)->count();
         $totalAmount = ProductOrder::whereIn('payment_status', [0, 1, 2, 3])->sum('total_amount');
         $productrefund = ProductRefund::query()->where('refund_status', 0)->count();
         $productreturn = ProductOrder::query()->where('payment_status', 1)->where('delivery_status', 6)->count();

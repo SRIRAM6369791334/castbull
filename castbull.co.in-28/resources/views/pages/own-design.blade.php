@@ -826,7 +826,7 @@
   }
 
   @media (max-width: 991px) {
-    .cs_design_lightbox_content { flex-direction: column; height: 92vh; width: 94vw; max-height: 92vh; border-radius: 20px; }
+    .cs_design_lightbox_content { flex-direction: column; height: 92vh; width: 94vw; min-height: 0; max-height: 92vh; border-radius: 20px; }
     .cs_lightbox_image_section { height: 32vh; flex: none; padding: 15px; border-right: none; border-bottom: 1px solid #E2E8F0; }
     .cs_lightbox_info_section { width: 100%; height: calc(60vh - 30px); padding: 18px 16px; }
     .cs_design_grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
@@ -1083,7 +1083,7 @@
   <div class="cs_design_lightbox" id="cs_design_lightbox">
     <div class="cs_design_lightbox_overlay" id="cs_lightbox_overlay"></div>
     <div class="cs_design_lightbox_content">
-      <button class="cs_lightbox_close" id="cs_lightbox_close">
+      <button type="button" class="cs_lightbox_close" id="cs_lightbox_close" aria-label="{{ gt('Close') }}">
         <i class="fa-solid fa-xmark"></i>
       </button>
       

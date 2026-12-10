@@ -74,24 +74,28 @@
                             <span class="badge bg-info text-dark"><i class="fa-solid fa-users"></i> {{ count($item->roster_data) }} {{ gt('Team Members') }}</span>
                           </div>
                         @endif
+                        @if($item->hasUnavailableSample())
+                          <p class="text-danger mb-1">{{ gt('This sample or size is no longer available. Remove it and choose a current selection.') }}</p>
+                          <a href="{{ url('/sample') }}">{{ gt('Browse available samples') }}</a>
+                        @endif
                       </div>
                     </div>
                   </td>
                   <td>{{ format_currency($item->price) }}</td>
                   <td>
                     <div class="cs_quantity_controls">
-                      <button class="cs_qty_btn cs_qty_minus" onclick="updateQuantity({{ $item->id }}, -1)">
+                      <button class="cs_qty_btn cs_qty_minus" aria-label="{{ gt('Decrease quantity') }}" onclick="updateQuantity({{ $item->id }}, -1)" @disabled($item->hasUnavailableSample())>
                         <i class="fa-solid fa-minus"></i>
                       </button>
                       <span class="cs_quantity_display" id="qty-val-{{ $item->id }}">{{ $item->product_quantity }}</span>
-                      <button class="cs_qty_btn cs_qty_plus" onclick="updateQuantity({{ $item->id }}, 1)">
+                      <button class="cs_qty_btn cs_qty_plus" aria-label="{{ gt('Increase quantity') }}" onclick="updateQuantity({{ $item->id }}, 1)" @disabled($item->hasUnavailableSample())>
                         <i class="fa-solid fa-plus"></i>
                       </button>
                     </div>
                   </td>
                   <td id="item-subtotal-{{ $item->id }}">{{ format_currency($item->price * $item->product_quantity) }}</td>
                   <td class="text-center">
-                    <button class="cs_cart-table-close" onclick="removeCartItem({{ $item->id }})">
+                    <button class="cs_cart-table-close" aria-label="{{ gt('Remove item') }}" onclick="removeCartItem({{ $item->id }})">
                       <i class="fa-solid fa-xmark"></i>
                     </button>
                   </td>
@@ -127,7 +131,11 @@
               </tbody>
             </table>
             <div class="cs_height_30 cs_height_lg_30"></div>
-            <a href="{{ route('checkout') }}" class="cs_btn cs_style_1 cs_fs_16 cs_medium w-100">{{ gt('Proceed To Checkout') }}</a>
+            @if($hasUnavailableSample)
+              <button type="button" disabled class="cs_btn cs_style_1 cs_fs_16 cs_medium w-100">{{ gt('Proceed To Checkout') }}</button>
+            @else
+              <a href="{{ route('checkout') }}" class="cs_btn cs_style_1 cs_fs_16 cs_medium w-100">{{ gt('Proceed To Checkout') }}</a>
+            @endif
           </div>
           <div class="cs_height_30 cs_height_lg_30"></div>
         </div>
@@ -205,14 +213,20 @@
       }
     });
 
+    let quantityUpdates = Promise.resolve();
     function updateQuantity(itemId, change) {
+      quantityUpdates = quantityUpdates.then(() => applyQuantityUpdate(itemId, change));
+    }
+
+    function applyQuantityUpdate(itemId, change) {
       const display = document.getElementById(`qty-val-${itemId}`);
-      let currentQty = parseInt(display.textContent);
+      if (!display) return;
+      let currentQty = parseInt(display.textContent, 10);
       let newQty = currentQty + change;
 
       if (newQty < 1) return;
 
-      $.ajax({
+      return $.ajax({
         url: `/cart/update/${itemId}`,
         method: 'PUT',
         data: {
@@ -230,7 +244,7 @@
           document.getElementById('cart-subtotal').textContent = res.cart_total;
           document.getElementById('cart-total').textContent = res.cart_total;
           
-          // Optional: Show a small toast instead of a big alert
+          if (document.querySelector('.swal2-popup:not(.swal2-toast)')) return;
           const Toast = Swal.mixin({
             toast: true,
             position: 'top-end',
@@ -245,12 +259,12 @@
         },
         error: function(xhr) {
           if (xhr.status === 422) {
-            Swal.fire("{{ gt('Stock Limit') }}", xhr.responseJSON.message, 'warning');
+            Swal.fire(@json(gt('Quantity could not be updated')), xhr.responseJSON?.message || @json(gt('Check the requested quantity.')), 'warning');
           } else {
             Swal.fire("{{ gt('Error') }}", "{{ gt('Failed to update quantity') }}", 'error');
           }
         }
-      });
+      }).then(undefined, () => {});
     }
 
     function removeCartItem(itemId) {
@@ -264,7 +278,7 @@
         confirmButtonText: "{{ gt('Yes, remove it!') }}"
       }).then((result) => {
         if (result.isConfirmed) {
-          $.ajax({
+          quantityUpdates = quantityUpdates.then(() => $.ajax({
             url: `/cart/remove/${itemId}`,
             method: 'DELETE',
             data: { _token: "{{ csrf_token() }}" },
@@ -276,7 +290,7 @@
             error: function(xhr) {
               Swal.fire("{{ gt('Error') }}", "{{ gt('Failed to remove item') }}", 'error');
             }
-          });
+          }).then(undefined, () => {}));
         }
       });
     }

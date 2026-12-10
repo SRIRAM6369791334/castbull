@@ -32,9 +32,7 @@ Route::get('/product-details/{id}', [App\Http\Controllers\ShopController::class,
 
 // Redundant static routes removed
 
-Route::get('/wishlist', function () {
-    return view('pages.wishlist');
-});
+Route::get('/wishlist', [App\Http\Controllers\WishlistController::class, 'index'])->name('wishlist.index');
 
 Route::get('/contact', function () {
     return view('pages.contact');
@@ -56,6 +54,8 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/myaccount', [AccountController::class, 'index'])->name('myaccount');
+    Route::post('/wishlist/{product}', [App\Http\Controllers\WishlistController::class, 'store'])->name('wishlist.store');
+    Route::delete('/wishlist/{product}', [App\Http\Controllers\WishlistController::class, 'destroy'])->name('wishlist.destroy');
     
     // Address Management
     Route::post('/addresses', [UserAddressController::class, 'store'])->name('addresses.store');
@@ -76,6 +76,7 @@ Route::middleware(['auth'])->group(function () {
     
     Route::get('/bank-details', [OrderController::class, 'showBankDetails'])->name('bank.details');
     Route::post('/order/upload-proof', [OrderController::class, 'uploadPaymentProof'])->name('order.upload_proof');
+    Route::get('/order/{orderId}/payment-proof', [OrderController::class, 'paymentProof'])->name('order.payment_proof');
 
     Route::get('/checkout', [OrderController::class, 'checkout'])->name('checkout');
     // Profile & Settings
@@ -110,6 +111,8 @@ Route::prefix('api')->group(function () {
     Route::post('/designs/upload-user-image', [App\Http\Controllers\CustomDesignController::class, 'uploadUserImage'])->name('designs.upload_user_image');
     Route::post('/designs/export-image', [App\Http\Controllers\CustomDesignController::class, 'uploadExport'])->name('designs.export_image');
     Route::get('/designs/{id}', [App\Http\Controllers\CustomDesignController::class, 'show'])->name('designs.show');
+    Route::get('/designs/{design}/preview/{side}', [App\Http\Controllers\CustomDesignController::class, 'preview'])
+        ->whereIn('side', ['front', 'back'])->name('designs.preview');
     Route::get('/my-designs', [App\Http\Controllers\CustomDesignController::class, 'myDesigns'])->name('designs.my_designs');
     
     // Authenticated only routes
@@ -131,8 +134,13 @@ Route::get('/design', function () {
 })->name('design.index');
 
 Route::get('/customize/{product_id}', function ($product_id) {
+    abort_unless(\App\Models\Customproduct::active()->whereKey($product_id)->exists(), 404);
     $appSetting = get_app_setting('own_custom');
-    return view('pages.custom-designer', ['product_id' => $product_id, 'appSetting' => $appSetting]);
+    $drafts = \App\Models\CustomproductDesign::where('customproduct_id', $product_id)->where('status', 'draft')
+        ->when(auth()->check(), fn ($query) => $query->where('user_id', auth()->user()->user_id),
+            fn ($query) => $query->whereNull('user_id')->where('session_id', session()->getId()))
+        ->latest('updated_at')->get(['id', 'design_name']);
+    return view('pages.custom-designer', ['product_id' => $product_id, 'appSetting' => $appSetting, 'drafts' => $drafts]);
 })->name('customize.design');
 Route::get('/categories', [App\Http\Controllers\CategoriesController::class, 'index']);
 
@@ -153,6 +161,16 @@ Route::get('/shipping-policy', function () {
 });
 
 // Image Proxy to resolve CORS issues for cross-origin mockups
+Route::get('/design-upload/{filename}', function (string $filename) {
+    $disk = \Illuminate\Support\Facades\Storage::disk('shared');
+    $path = 'user_uploads/' . $filename;
+    abort_unless($disk->exists($path), 404);
+    return $disk->response($path, null, [
+        'Content-Security-Policy' => "sandbox; default-src 'none'",
+        'X-Content-Type-Options' => 'nosniff',
+    ]);
+})->where('filename', '[A-Za-z0-9_-]+\.(?:png|jpe?g|webp|gif|svg)')->name('design.uploaded_image');
+
 Route::get('/proxy-image', function (Illuminate\Http\Request $request) {
     $url = $request->query('url');
     if (!$url) return response('Missing image URL', 400);

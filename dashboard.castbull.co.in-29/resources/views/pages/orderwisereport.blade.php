@@ -47,6 +47,16 @@
                                 <option value="custom">Custom Date</option>
                             </select>
                         </div>
+                        <div class="col-md-3">
+                            <label for="order-status">Status</label>
+                            <select id="order-status" class="form-control">
+                                <option value="">All statuses</option>
+                                <option value="paid">Paid</option>
+                                <option value="pending">Pending</option>
+                                <option value="unpaid">Not Paid</option>
+                                <option value="cancelled">Cancelled</option>
+                            </select>
+                        </div>
                         <div class="col-md-3 custom-date d-none">
                             <label for="from-date">From:</label>
                             <input type="date" id="from-date" class="form-control">
@@ -60,6 +70,7 @@
                             <button id="apply-filter" class="btn btn-primary w-100">Apply</button>
                         </div>
                     </div>
+                    <p id="report-error" class="alert alert-danger d-none" role="alert"></p>
                     <div class="row mb-3" id="summary-section">
                         <div class="col-md-3">
                             <div class="alert alert-info">
@@ -69,7 +80,7 @@
                         </div>
                         <div class="col-md-3">
                             <div class="alert alert-success">
-                                <strong>Total Order Value:</strong> $<span
+                                <strong>Total Order Value (INR, excluding cancelled):</strong> <span
                                     id="total-value">{{ number_format($initialResults['summary']['total_value'] ?? 0, 2) }}</span>
                             </div>
                         </div>
@@ -90,54 +101,12 @@
                                     <th>Total Quantity</th>
                                     <th>Total Value</th>
                                     <th>Payment Method</th>
-                                    <!-- <th>Order Type</th> -->
-                                    <!-- <th>Status</th> -->
+                                    <th>Status</th>
                                     <th>Action</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @forelse ($initialResults['orders'] as $index => $order)
-                                    <tr>
-                                        <td>{{ $index + 1 }}</td>
-                                        <td>{{ $order->order_id }}</td>
-                                        <td>{{ \Carbon\Carbon::parse($order->date_ordered_on)->format('d-m-Y') }}</td>
-                                        <td>{{ $order->customer_name ?? 'N/A' }}</td>
-                                        <td>{{ $order->country ?? '-' }}</td>
-                                      
-                                        <td>{{ $order->total_items }}</td>
-                                        <td>{{ $order->total_quantity }}</td>
-                                        <td> ${{ number_format($order->grand_total_amount, 2) }}</td>
-                                        <td>
-                                            @if($order->payment_method == 'cod') Cash on Delivery
-                                            @elseif($order->payment_method == 'paypal') PayPal
-                                            @elseif($order->payment_method == 'mp') Bank Transfer
-                                            @else {{ $order->payment_method }} @endif
-                                        </td>
-                                        <!-- <td>
-                                            @if($order->order_type == 0) COD
-                                            @elseif($order->order_type == 1) Sample order
-                                            @elseif($order->order_type == 2) Bank Transfer
-                                            @else {{ $order->order_type }} @endif
-                                        </td> -->
-                                        <!-- <td>{{ $order->payment_status == 1 ? 'Paid' : 'Not Paid' }}</td> -->
-                                        <td>
-                                            <div class="d-flex gap-1 justify-content-center">
-                                                <a href="viewProductdetail/{{ $order->order_id }}" target="_blank">
-                                                    <button type="button" class="btn btn-primary btn-sm text-truncate" title="View Details">
-                                                        <i class="bx bx-show"></i>
-                                                    </button>
-                                                </a>
-                                                <button type="button" class="btn btn-info btn-sm text-truncate" title="Generate Documents" data-bs-toggle="modal" data-bs-target="#exportDocModal" onclick="setExportOrderId('{{ $order->order_id }}')">
-                                                    <i class="bx bx-receipt"></i>
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="13" class="text-center">No Data Found</td>
-                                    </tr>
-                                @endforelse
+                                @include('pages.partials.order-report-rows', ['orders' => $initialResults['orders']])
                             </tbody>
 
                         </table>
@@ -153,126 +122,63 @@
 @section('script')
     <script>
         $(document).ready(function () {
-            function loadReport(filter, from = '', to = '') {
+            let requestId = 0;
+            let applied = {filter: $('#filter').val(), status: ''};
+            const error = $('#report-error');
+
+            function readFilters() {
+                const filter = $('#filter').val();
+                const from = $('#from-date').val();
+                const to = $('#to-date').val();
+                if (filter === 'custom' && (!from || !to || from > to)) {
+                    error.text('Choose From and To dates in chronological order.').removeClass('d-none');
+                    return null;
+                }
+                return {filter, status: $('#order-status').val(), ...(filter === 'custom' ? {from, to} : {})};
+            }
+
+            function loadReport() {
+                const id = ++requestId;
+                const filters = readFilters();
+                if (!filters) return;
+                error.addClass('d-none');
                 $.ajax({
                     url: '{{ route('order.wise.report.filter') }}',
-                    data: {
-                        filter: filter,
-                        from: from,
-                        to: to
-                    },
+                    data: filters,
                     success: function (data) {
-                        let tbody = $('#order-report tbody');
-                        tbody.empty();
-
-                        // Update summary
+                        if (id !== requestId) return;
+                        $('#order-report tbody').html(data.rows_html);
                         $('#total-orders').text(data.summary.total_orders);
-                        $('#total-value').text(parseFloat(data.summary.total_value).toFixed(2));
-
-                        let orders = data.orders;
-
-                        if (orders.length > 0) {
-                            $.each(orders, function (index, item) {
-                                tbody.append(`
-                                                                                        <tr>
-                                                                                            <td>${index + 1}</td>
-                                                                                            <td>${item.order_id}</td>
-                                                                                            <td>${new Date(item.date_ordered_on).toLocaleDateString('en-GB')}</td>
-                                                                                            <td>${item.customer_name ?? 'N/A'}</td>
-                                                                                            <td>${item.country ?? '-'}</td>
-                                                                                           
-                                                                                            <td>${item.total_items}</td>
-                                                                                            <td>${item.total_quantity}</td>
-                                                                                             <td>$${parseFloat(item.grand_total_amount).toFixed(2)}</td>
-                                                                                             <td>
-                                                                                                ${item.payment_method === 'cod' ? 'Cash on Delivery' : 
-                                                                                                  item.payment_method === 'razorpay' ? 'PayPal' : 
-                                                                                                  item.payment_method === 'mp' ? 'Bank Transfer' : (item.payment_method ?? 'N/A')}
-                                                                                             </td>
-                                                                                             <!-- <td>
-                                                                                                ${item.order_type == 0 ? 'COD' : 
-                                                                                                  item.order_type == 1 ? 'Razorpay' : 
-                                                                                                  item.order_type == 2 ? 'Bank Transfer' : (item.order_type ?? 'N/A')}
-                                                                                             </td> -->
-                                                                                    <!-- <td>${item.payment_status == 1 ? 'Paid' : 'Not Paid'}</td> -->
-                                                                                    <td>
-                                                                                        <div class="d-flex gap-1 justify-content-center">
-                                                                                            <a href="viewProductdetail/${item.order_id}" target="_blank">
-                                                                                                <button type="button" class="btn btn-primary btn-sm text-truncate" title="View Details">
-                                                                                                    <i class="bx bx-show"></i>
-                                                                                                </button>
-                                                                                            </a>
-                                                                                            <button type="button" class="btn btn-info btn-sm text-truncate" title="Generate Documents" data-bs-toggle="modal" data-bs-target="#exportDocModal" onclick="setExportOrderId('${item.order_id}')">
-                                                                                                <i class="bx bx-receipt"></i>
-                                                                                            </button>
-                                                                                        </div>
-                                                                                    </td>
-                                                                                        </tr>
-                                                                                    `);
-                            });
-                        } else {
-                            tbody.append('<tr><td colspan="12" class="text-center">No Data Found</td></tr>');
-                        }
+                        $('#total-value').text(Number(data.summary.total_value).toFixed(2));
+                        applied = filters;
+                    },
+                    error: function (xhr) {
+                        if (id !== requestId) return;
+                        error.text(xhr.responseJSON?.message || 'Could not load the report.').removeClass('d-none');
                     }
                 });
             }
 
-            // Load initial data from the default selected filter
-            const initialFilter = $('#filter').val();
-            if (initialFilter !== 'custom') {
-                loadReport(initialFilter);
-            }
-
-            // Handle filter change
             $('#filter').on('change', function () {
-                const selected = $(this).val();
-
-                if (selected === 'custom') {
-                    $('.custom-date').removeClass('d-none');
+                $('.custom-date').toggleClass('d-none', this.value !== 'custom');
+                if (this.value === 'custom') {
+                    requestId++;
+                    error.addClass('d-none');
                 } else {
-                    $('.custom-date').addClass('d-none');
-                    loadReport(selected); // Load only when user manually changes
+                    loadReport();
+                }
+            });
+            $('#order-status, #apply-filter').on('change click', function (event) {
+                if ((this.id === 'order-status' && event.type === 'change') || (this.id === 'apply-filter' && event.type === 'click')) {
+                    loadReport();
                 }
             });
 
-            // Apply custom filter
-            $('#apply-filter').on('click', function () {
-                const from = $('#from-date').val();
-                const to = $('#to-date').val();
-
-                if (!from || !to) {
-                    alert("Please select both From and To dates.");
-                    return;
-                }
-
-                loadReport('custom', from, to);
-            });
-
-            // Export buttons
-            $('#export-excel').click(function () {
-                const filter = $('#filter').val();
-                const from = $('#from-date').val();
-                const to = $('#to-date').val();
-                let url = '{{ route('order.wise.report.export.excel') }}' + '?filter=' + filter;
-
-                if (filter === 'custom') {
-                    url += '&from=' + from + '&to=' + to;
-                }
-
-                window.location.href = url;
-            });
-
-            $('#export-pdf').click(function () {
-                const filter = $('#filter').val();
-                const from = $('#from-date').val();
-                const to = $('#to-date').val();
-                let url = '{{ route('order.wise.report.export.pdf') }}' + '?filter=' + filter;
-
-                if (filter === 'custom') {
-                    url += '&from=' + from + '&to=' + to;
-                }
-
-                window.location.href = url;
+            $('#export-excel, #export-pdf').on('click', function () {
+                const url = this.id === 'export-excel'
+                    ? '{{ route('order.wise.report.export.excel') }}'
+                    : '{{ route('order.wise.report.export.pdf') }}';
+                window.location.href = url + '?' + new URLSearchParams(applied);
             });
         });
     </script>

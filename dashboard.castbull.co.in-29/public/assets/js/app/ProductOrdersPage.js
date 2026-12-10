@@ -122,9 +122,9 @@ const gridNew = new gridjs.Grid({
             ),
             gridjs.html(
                 productOrder.payment_proof
-                    ? `<a href="/uploads/proof/${productOrder.payment_proof}" target="_blank">
-                        <img src="/uploads/proof/${productOrder.payment_proof}" style="height: 40px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                       </a>`
+                    ? `<a href="/admin/orders/${encodeURIComponent(productOrder.order_id)}/payment-proof" target="_blank" rel="noopener" title="View payment proof">
+                        <img src="/admin/orders/${encodeURIComponent(productOrder.order_id)}/payment-proof" alt="Payment proof" style="height: 40px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                       </a> <a href="/admin/orders/${encodeURIComponent(productOrder.order_id)}/payment-proof?download=1" class="small">Download</a>`
                     : `<span class="text-muted">No Proof</span>`
             ),
             gridjs.html(`
@@ -264,9 +264,9 @@ function gridjsReRender(productOrders) {
                     ),
                     gridjs.html(
                         productOrder.payment_proof
-                            ? `<a href="/uploads/proof/${productOrder.payment_proof}" target="_blank">
-                                <img src="/uploads/proof/${productOrder.payment_proof}" style="height: 40px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                               </a>`
+                            ? `<a href="/admin/orders/${encodeURIComponent(productOrder.order_id)}/payment-proof" target="_blank" rel="noopener" title="View payment proof">
+                                <img src="/admin/orders/${encodeURIComponent(productOrder.order_id)}/payment-proof" alt="Payment proof" style="height: 40px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                               </a> <a href="/admin/orders/${encodeURIComponent(productOrder.order_id)}/payment-proof?download=1" class="small">Download</a>`
                             : `<span class="text-muted">No Proof</span>`
                     ),
                     gridjs.html(`

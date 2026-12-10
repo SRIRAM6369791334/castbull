@@ -41,10 +41,26 @@
                             </div> -->
                             <div class="text-end">
                                 <span class="d-block text-uppercase text-muted fs-12 fw-bold mb-1">{{ gt('Total Amount to Pay') }}</span>
-                                <span class="fs-24 fw-bold text-dark">{{ format_currency($order->grand_total_amount) }}</span>
+                                <span id="bank-total-to-pay" class="fs-24 fw-bold text-dark">{{ $orderCurrency }} {{ number_format($orderTotal, 2) }}</span>
                             </div>
                         </div>
                     </div>
+                    @if($orderItems->isNotEmpty())
+                    <table class="table mb-4" id="bank-order-lines">
+                        <thead><tr><th>{{ gt('Products') }}</th><th class="text-end">{{ gt('Amount') }}</th></tr></thead>
+                        <tbody>
+                            @foreach($orderItems as $item)
+                            <tr>
+                                <td>{{ $item->product_name }}<br><small>{{ gt('Size') }} {{ $item->size_value }} · {{ gt('Color') }} {{ $item->color_value }} · {{ gt('Qty') }} {{ $item->quantity }}</small></td>
+                                <td class="text-end">{{ $orderCurrency }} {{ number_format($item->receipt_amount, 2) }}</td>
+                            </tr>
+                            @endforeach
+                            @if($roundingAdjustment != 0)
+                            <tr><td>{{ gt('Currency rounding adjustment') }}</td><td class="text-end">{{ $orderCurrency }} {{ number_format($roundingAdjustment, 2) }}</td></tr>
+                            @endif
+                        </tbody>
+                    </table>
+                    @endif
                     @endif
 
                     <div class="bank-info-container">
@@ -71,7 +87,7 @@
                     </div>
 
                     <div class="text-center mt-5">
-                        @if($order && $order->payment_method == 'mp' && $order->delivery_status == 0)
+                        @if($order && $order->payment_method == 'mp' && $order->delivery_status == 0 && $order->payment_status != 1 && !$order->is_cancelled)
                             <div class="order-alert-box mt-4 text-start">
                                 <h4 class="cs_fs_21 cs_semibold mb-3"><i class="fa-solid fa-cloud-arrow-up me-2"></i>{{ gt('Upload Payment Proof') }}</h4>
                                 <form id="proof-upload-form" enctype="multipart/form-data">
@@ -95,7 +111,7 @@
                                 <div id="proof-preview-container" class="mt-3 {{ $order->payment_proof ? '' : 'd-none' }}">
                                     <label class="text-muted small d-block mb-2">{{ gt('Uploaded Proof:') }}</label>
                                     <div class="position-relative d-inline-block">
-                                        <img src="{{ $order->payment_proof ? rtrim(env('MAIN_URL'), '/').'/uploads/proof/'.$order->payment_proof : '' }}" 
+                                        <img @if($order->payment_proof) src="{{ route('order.payment_proof', ['orderId' => $order->order_id]) }}" @endif
                                              id="proof-preview" 
                                              style="max-width: 180px; border-radius: 10px; border: 1px solid #E2E8F0;" 
                                              alt="Proof">

@@ -26,7 +26,7 @@
                     @endif
 
                     @if ($errors->any())
-                        <div class="alert alert-danger">
+                        <div id="quantity-settings-errors" class="alert alert-danger" role="alert">
                             <ul class="mb-0">
                                 @foreach ($errors->all() as $error)
                                     <li>{{ $error }}</li>
@@ -61,10 +61,11 @@
                                                 <td class="text-center"><strong>{{ $setting->product_type }}</strong></td>
                                                 <td>
                                                     <input type="hidden" name="settings[{{ $counter }}][id]" value="{{ $setting->id }}">
-                                                    <input type="number" class="form-control text-center" name="settings[{{ $counter }}][min_quantity]" value="{{ $setting->min_quantity }}" min="0" required>
+                                                    <input type="number" class="form-control text-center" name="settings[{{ $counter }}][min_quantity]" value="{{ old('settings.' . $counter . '.min_quantity', $setting->min_quantity) }}" min="0" required>
                                                 </td>
                                                 <td>
-                                                    <input type="number" class="form-control text-center" name="settings[{{ $counter }}][max_quantity]" value="{{ $setting->max_quantity }}" min="0" required>
+                                                    <input type="number" class="form-control text-center @error('settings.' . $counter . '.max_quantity') is-invalid @enderror" name="settings[{{ $counter }}][max_quantity]" value="{{ old('settings.' . $counter . '.max_quantity', $setting->max_quantity) }}" min="0" required
+                                                        @error('settings.' . $counter . '.max_quantity') aria-invalid="true" aria-describedby="quantity-settings-errors" @enderror>
                                                 </td>
                                             </tr>
                                             @php $counter++; @endphp

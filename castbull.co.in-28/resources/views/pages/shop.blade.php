@@ -295,12 +295,16 @@
                       <i class="fa-regular fa-eye"></i>
                     </a>
                   </div>
+                  @if($productsWithVariants->contains($product->id))
+                    <a href="{{ route('product.details', $product->id) }}" class="cs_cart_btn cs_accent_bg cs_fs_16 cs_white_color cs_medium position-absolute w-100 text-center border-0" style="bottom: 0">{{ gt('Choose options') }}</a>
+                  @else
                   <form action="{{ route('cart.add') }}" method="POST" class="d-inline">
                     @csrf
                     <input type="hidden" name="id" value="{{ $product->id }}">
-                    <input type="hidden" name="type" value="own">
+                    <input type="hidden" name="type" value="product">
                     <button type="submit" class="cs_cart_btn cs_accent_bg cs_fs_16 cs_white_color cs_medium position-absolute w-100 text-center border-0" style="bottom: 0">{{ gt('Add To Cart') }}</button>
                   </form>
+                  @endif
                 </div>
                 <div class="cs_product_info text-center">
                   <h3 class="cs_product_title cs_fs_21 cs_medium">

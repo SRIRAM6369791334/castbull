@@ -234,79 +234,85 @@ class ProductOrdersController extends Controller
         }
     }
 
-    /**
-     * Helper to resolve local file path or HTTP download into a ZipArchive instance
-     */
-    private function addFileOrDownloadToZip(\ZipArchive $zip, $url, $zipEntryName)
+    private function addOrderImageToZip(\ZipArchive $zip, $url, string $entryName): bool
     {
-        if (empty($url)) return false;
+        $file = $this->orderImagePath($url);
+        return $file !== null && $zip->addFile($file, $entryName);
+    }
 
-        $parsed = parse_url($url, PHP_URL_PATH) ?: $url;
-        $cleanPath = ltrim($parsed, '/');
-        $filename = basename($cleanPath);
-        $relPath = preg_replace('#^(uploads|storage|public)/#', '', $cleanPath);
+    private function orderImagePath(?string $url): ?string
+    {
+        if (!$url) {
+            return null;
+        }
 
-        $candidatePaths = array_unique([
-            public_path($cleanPath),
-            public_path($relPath),
-            public_path('uploads/' . $cleanPath),
-            public_path('uploads/' . $relPath),
-            public_path('uploads/' . $filename),
-            public_path('uploads/user_uploads/' . $filename),
-            public_path('user_uploads/' . $filename),
-            base_path('../web/public/' . $cleanPath),
-            base_path('../web/public/' . $relPath),
-            base_path('../web/public/uploads/' . $cleanPath),
-            base_path('../web/public/uploads/' . $relPath),
-            base_path('../web/public/uploads/' . $filename),
-            base_path('../web/public/uploads/user_uploads/' . $filename),
-            base_path('../web/public/user_uploads/' . $filename),
-            storage_path('app/public/' . $cleanPath),
-            storage_path('app/' . $cleanPath)
-        ]);
+        $path = ltrim(rawurldecode(parse_url($url, PHP_URL_PATH) ?: ''), '/');
+        $relative = preg_replace('~\A(?:uploads|storage|public)/~', '', $path);
+        if (str_starts_with($relative, 'design-upload/')) {
+            $relative = 'user_uploads/'.basename($relative);
+        }
 
-        foreach ($candidatePaths as $path) {
-            $norm = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $path);
-            if (!empty($norm) && file_exists($norm) && !is_dir($norm)) {
-                $zip->addFile($norm, $zipEntryName);
-                return true;
+        if (!preg_match('~\A(?:[a-z0-9_.-]+/)*[a-z0-9_.-]+\.(?:png|jpe?g|webp|gif)\z~i', $relative)
+            || array_intersect(explode('/', $relative), ['.', '..'])) {
+            return null;
+        }
+
+        $configured = config('filesystems.disks.order-artwork.root');
+        $paths = [
+            [$configured, $relative],
+            [public_path(), $path],
+            [public_path(), $relative],
+            [public_path('images'), $relative],
+            [storage_path('app/public'), $relative],
+        ];
+
+        foreach ($paths as [$directory, $relativePath]) {
+            $root = realpath($directory);
+            $file = $root ? realpath($root.DIRECTORY_SEPARATOR.$relativePath) : false;
+            if ($file && str_starts_with($file, $root.DIRECTORY_SEPARATOR) && is_file($file) && @getimagesize($file)) {
+                return $file;
             }
         }
 
-        // HTTP Fallback via MAIN_URL and candidate URLs
-        $mainUrl = rtrim(env('MAIN_URL', url('/')), '/') . '/';
-        $httpCandidates = array_unique([
-            str_starts_with($url, 'http') ? $url : null,
-            $mainUrl . $cleanPath,
-            $mainUrl . $relPath,
-            $mainUrl . 'uploads/' . $filename,
-            $mainUrl . 'uploads/' . $cleanPath,
-            $mainUrl . 'uploads/user_uploads/' . $filename,
-        ]);
+        return null;
+    }
 
-        foreach ($httpCandidates as $httpUrl) {
-            if (empty($httpUrl)) continue;
-            try {
-                $context = stream_context_create([
-                    'http' => ['timeout' => 5, 'ignore_errors' => true],
-                    'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false]
-                ]);
-                $contents = @file_get_contents($httpUrl, false, $context);
-                if ($contents !== false && strlen($contents) > 0) {
-                    $trimmed = ltrim($contents);
-                    if (str_starts_with(strtolower($trimmed), '<!doctype') || str_starts_with(strtolower($trimmed), '<html') || str_contains($trimmed, '403 Forbidden') || str_contains($trimmed, '404 Not Found')) {
-                        continue;
-                    }
+    private function orderMockupPaths(ProductSlot $slot): array
+    {
+        $design = $slot->design_id ? DB::table('customproduct_designs')->find($slot->design_id) : null;
+        $product = $design ? DB::table('customproducts')->find($design->customproduct_id) : null;
+        $screenshots = json_decode($slot->preview_screenshot_url ?? '', true);
+        $screenshots = is_array($screenshots) ? $screenshots : ['front' => $slot->preview_screenshot_url];
+        $paths = [];
 
-                    $zip->addFromString($zipEntryName, $contents);
-                    return true;
+        foreach (['front', 'back', 'right_shoulder', 'left_shoulder'] as $side) {
+            $candidates = [
+                $design?->{'preview_image_'.$side},
+                $screenshots[$side] ?? null,
+                $product?->{$side.'_mockup'},
+                $side === 'front' ? $slot->product_image : null,
+                $design ? 'img/tshirt-'.str_replace('_', '-', $side).'.png' : null,
+            ];
+
+            foreach ($candidates as $candidate) {
+                $file = $this->orderImagePath($candidate);
+                if ($file) {
+                    $paths[$side] = $file;
+                    break;
                 }
-            } catch (\Exception $e) {
-                // Silence exception
             }
         }
 
-        return false;
+        return $paths;
+    }
+
+    private function addMockupsToZip(\ZipArchive $zip, ProductSlot $slot, string $folder = ''): void
+    {
+        foreach ($this->orderMockupPaths($slot) as $side => $file) {
+            $name = str_replace(' ', '_', ucwords(str_replace('_', ' ', $side)));
+            $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+            $zip->addFile($file, "{$folder}2_Custom_Mockup_{$name}.{$extension}");
+        }
     }
 
     /**
@@ -321,7 +327,7 @@ class ProductOrdersController extends Controller
         }
 
         $zipName = 'Customization_Order_' . ($slot->order_id ?: $slot->id) . '_Slot_' . $slot->id . '.zip';
-        $zipPath = storage_path('app/temp/' . $zipName);
+        $zipPath = storage_path('app/temp/' . \Illuminate\Support\Str::uuid() . '.zip');
 
         if (!file_exists(storage_path('app/temp'))) {
             @mkdir(storage_path('app/temp'), 0777, true);
@@ -335,7 +341,7 @@ class ProductOrdersController extends Controller
         // 1. Add Original Customer Logo (if available)
         if ($slot->custom_logo_url) {
             $ext = pathinfo(parse_url($slot->custom_logo_url, PHP_URL_PATH), PATHINFO_EXTENSION) ?: 'png';
-            $added = $this->addFileOrDownloadToZip($zip, $slot->custom_logo_url, '1_Original_Customer_Logo.' . $ext);
+            $added = $this->addOrderImageToZip($zip, $slot->custom_logo_url, '1_Original_Customer_Logo.' . $ext);
             if (!$added) {
                 $zip->addFromString('1_Original_Customer_Logo_MISSING.txt', "Customer uploaded logo URL: " . $slot->custom_logo_url . "\nFile was not found on local disk or via HTTP.");
             }
@@ -355,53 +361,13 @@ class ProductOrdersController extends Controller
                 }
                 $ext = pathinfo(parse_url($layer->source_path, PHP_URL_PATH), PATHINFO_EXTENSION) ?: 'png';
                 $layerTitle = !empty($layer->layer_name) ? preg_replace('/[^A-Za-z0-9_]/', '_', $layer->layer_name) : 'User_Logo_' . $layerIdx;
-                $zipName = '1_Uploaded_Logo_' . $layerTitle . '.' . $ext;
-                $this->addFileOrDownloadToZip($zip, $layer->source_path, $zipName);
+                $entryName = '1_Uploaded_Logo_' . $layerTitle . '.' . $ext;
+                $this->addOrderImageToZip($zip, $layer->source_path, $entryName);
                 $layerIdx++;
             }
         }
 
-        // 2. Add Mockup PNGs for ALL 4 Views (Front, Back, Right, Left)
-        $addedAnyMockup = false;
-        if (!empty($slot->design_id)) {
-            $cDesign = DB::table('customproduct_designs')->where('id', $slot->design_id)->first();
-            if ($cDesign) {
-                $customProd = DB::table('customproducts')->where('id', $cDesign->customproduct_id)->first();
-                $sidesMap = [
-                    'Front' => !empty($cDesign->preview_image_front) ? $cDesign->preview_image_front : ($customProd->front_mockup ?? 'img/tshirt-front.png'),
-                    'Back' => !empty($cDesign->preview_image_back) ? $cDesign->preview_image_back : ($customProd->back_mockup ?? 'img/tshirt-back.png'),
-                    'Right_Shoulder' => !empty($cDesign->preview_image_right_shoulder) ? $cDesign->preview_image_right_shoulder : ($customProd->right_shoulder_mockup ?? 'img/tshirt-right-shoulder.png'),
-                    'Left_Shoulder' => !empty($cDesign->preview_image_left_shoulder) ? $cDesign->preview_image_left_shoulder : ($customProd->left_shoulder_mockup ?? 'img/tshirt-left-shoulder.png'),
-                ];
-
-                foreach ($sidesMap as $sName => $imgPath) {
-                    if (!empty($imgPath)) {
-                        $ok = $this->addFileOrDownloadToZip($zip, $imgPath, "2_Custom_Mockup_{$sName}.png");
-                        if ($ok) $addedAnyMockup = true;
-                    }
-                }
-            }
-        }
-
-        if (!$addedAnyMockup && !empty($slot->preview_screenshot_url)) {
-            $raw = $slot->preview_screenshot_url;
-            $dict = json_decode($raw, true);
-            if (is_array($dict)) {
-                foreach ($dict as $vKey => $vPath) {
-                    if (!empty($vPath)) {
-                        $ok = $this->addFileOrDownloadToZip($zip, $vPath, "2_Custom_Mockup_" . ucfirst($vKey) . ".png");
-                        if ($ok) $addedAnyMockup = true;
-                    }
-                }
-            }
-        }
-
-        if (!$addedAnyMockup) {
-            $singleMockup = $slot->product_image ?: $slot->preview_screenshot_url;
-            if ($singleMockup) {
-                $this->addFileOrDownloadToZip($zip, $singleMockup, "2_Custom_Mockup_Front.png");
-            }
-        }
+        $this->addMockupsToZip($zip, $slot);
 
         // 3. Add Spec Sheet PDF to ZIP
         try {
@@ -432,7 +398,7 @@ class ProductOrdersController extends Controller
         $zip->addFromString('4_Specifications.txt', $specsText);
         $zip->close();
 
-        return response()->download($zipPath)->deleteFileAfterSend(true);
+        return response()->download($zipPath, $zipName)->deleteFileAfterSend(true);
     }
 
     /**
@@ -450,7 +416,7 @@ class ProductOrdersController extends Controller
             }
 
             $zipName = 'BulkOrder_' . $orderId . '_Assets.zip';
-            $zipPath = storage_path('app/temp/' . $zipName);
+            $zipPath = storage_path('app/temp/' . \Illuminate\Support\Str::uuid() . '.zip');
 
             if (!file_exists(storage_path('app/temp'))) {
                 @mkdir(storage_path('app/temp'), 0777, true);
@@ -463,10 +429,10 @@ class ProductOrdersController extends Controller
 
             $imageUrl = asset('images/' . $bulkOrder->custom_image);
             $ext = pathinfo(parse_url($imageUrl, PHP_URL_PATH), PATHINFO_EXTENSION) ?: 'png';
-            $this->addFileOrDownloadToZip($zip, $imageUrl, 'Bulk_Order_Custom_Image.' . $ext);
+            $this->addOrderImageToZip($zip, $imageUrl, 'Bulk_Order_Custom_Image.' . $ext);
 
             $zip->close();
-            return response()->download($zipPath)->deleteFileAfterSend(true);
+            return response()->download($zipPath, $zipName)->deleteFileAfterSend(true);
         }
 
         $slots = ProductSlot::where('order_id', $orderId)->get();
@@ -483,7 +449,7 @@ class ProductOrdersController extends Controller
         }
 
         $zipName = 'Order_' . $orderId . '_All_Artworks.zip';
-        $zipPath = storage_path('app/temp/' . $zipName);
+        $zipPath = storage_path('app/temp/' . \Illuminate\Support\Str::uuid() . '.zip');
 
         if (!file_exists(storage_path('app/temp'))) {
             @mkdir(storage_path('app/temp'), 0777, true);
@@ -501,7 +467,7 @@ class ProductOrdersController extends Controller
             // 1. Add Original Customer Logo
             if ($slot->custom_logo_url) {
                 $ext = pathinfo(parse_url($slot->custom_logo_url, PHP_URL_PATH), PATHINFO_EXTENSION) ?: 'png';
-                $added = $this->addFileOrDownloadToZip($zip, $slot->custom_logo_url, $subfolder . '1_Original_Customer_Logo.' . $ext);
+                $added = $this->addOrderImageToZip($zip, $slot->custom_logo_url, $subfolder . '1_Original_Customer_Logo.' . $ext);
                 if (!$added) {
                     $zip->addFromString($subfolder . '1_Original_Customer_Logo_MISSING.txt', "Customer uploaded logo URL: " . $slot->custom_logo_url . "\nFile was not found on local disk or via HTTP.");
                 }
@@ -521,53 +487,13 @@ class ProductOrdersController extends Controller
                     }
                     $ext = pathinfo(parse_url($layer->source_path, PHP_URL_PATH), PATHINFO_EXTENSION) ?: 'png';
                     $layerTitle = !empty($layer->layer_name) ? preg_replace('/[^A-Za-z0-9_]/', '_', $layer->layer_name) : 'User_Logo_' . $layerIdx;
-                    $zipName = $subfolder . '1_Uploaded_Logo_' . $layerTitle . '.' . $ext;
-                    $this->addFileOrDownloadToZip($zip, $layer->source_path, $zipName);
+                    $entryName = $subfolder . '1_Uploaded_Logo_' . $layerTitle . '.' . $ext;
+                    $this->addOrderImageToZip($zip, $layer->source_path, $entryName);
                     $layerIdx++;
                 }
             }
 
-            // 2. Mockup PNGs for ALL 4 Views
-            $addedAnyMockup = false;
-            if (!empty($slot->design_id)) {
-                $cDesign = DB::table('customproduct_designs')->where('id', $slot->design_id)->first();
-                if ($cDesign) {
-                    $customProd = DB::table('customproducts')->where('id', $cDesign->customproduct_id)->first();
-                    $sidesMap = [
-                        'Front' => !empty($cDesign->preview_image_front) ? $cDesign->preview_image_front : ($customProd->front_mockup ?? 'img/tshirt-front.png'),
-                        'Back' => !empty($cDesign->preview_image_back) ? $cDesign->preview_image_back : ($customProd->back_mockup ?? 'img/tshirt-back.png'),
-                        'Right_Shoulder' => !empty($cDesign->preview_image_right_shoulder) ? $cDesign->preview_image_right_shoulder : ($customProd->right_shoulder_mockup ?? 'img/tshirt-right-shoulder.png'),
-                        'Left_Shoulder' => !empty($cDesign->preview_image_left_shoulder) ? $cDesign->preview_image_left_shoulder : ($customProd->left_shoulder_mockup ?? 'img/tshirt-left-shoulder.png'),
-                    ];
-
-                    foreach ($sidesMap as $sName => $imgPath) {
-                        if (!empty($imgPath)) {
-                            $ok = $this->addFileOrDownloadToZip($zip, $imgPath, "{$subfolder}2_Custom_Mockup_{$sName}.png");
-                            if ($ok) $addedAnyMockup = true;
-                        }
-                    }
-                }
-            }
-
-            if (!$addedAnyMockup && !empty($slot->preview_screenshot_url)) {
-                $raw = $slot->preview_screenshot_url;
-                $dict = json_decode($raw, true);
-                if (is_array($dict)) {
-                    foreach ($dict as $vKey => $vPath) {
-                        if (!empty($vPath)) {
-                            $ok = $this->addFileOrDownloadToZip($zip, $vPath, "{$subfolder}2_Custom_Mockup_" . ucfirst($vKey) . ".png");
-                            if ($ok) $addedAnyMockup = true;
-                        }
-                    }
-                }
-            }
-
-            if (!$addedAnyMockup) {
-                $singleMockup = $slot->product_image ?: $slot->preview_screenshot_url;
-                if ($singleMockup) {
-                    $this->addFileOrDownloadToZip($zip, $singleMockup, "{$subfolder}2_Custom_Mockup_Front.png");
-                }
-            }
+            $this->addMockupsToZip($zip, $slot, $subfolder);
 
             // 3. Add Spec Sheet PDF to ZIP
             try {
@@ -600,7 +526,7 @@ class ProductOrdersController extends Controller
 
         $zip->close();
 
-        return response()->download($zipPath)->deleteFileAfterSend(true);
+        return response()->download($zipPath, $zipName)->deleteFileAfterSend(true);
     }
 
     /**
@@ -630,83 +556,13 @@ class ProductOrdersController extends Controller
      */
     private function getSpecSheetPdfContent($slot)
     {
-        $getImageBase64 = function($url) {
-            if (empty($url)) return null;
-            if (\Illuminate\Support\Str::startsWith($url, 'data:image/')) return $url;
-
-            $parsed = parse_url($url, PHP_URL_PATH) ?: $url;
-            $trimmed = ltrim($parsed, '/');
-            $clean = preg_replace('#^(uploads|storage|public)/#', '', $trimmed);
-            $filename = basename($trimmed);
-
-            $localPaths = [
-                public_path($trimmed),
-                public_path($clean),
-                public_path('uploads/' . $clean),
-                public_path('uploads/' . $filename),
-                base_path('../web/public/' . $trimmed),
-                base_path('../web/public/' . $clean),
-                base_path('../web/public/uploads/' . $clean),
-                base_path('../web/public/uploads/' . $filename),
-                storage_path('app/public/' . $clean),
-            ];
-
-            foreach ($localPaths as $lp) {
-                if (!empty($lp) && file_exists($lp) && !is_dir($lp)) {
-                    $ext = pathinfo($lp, PATHINFO_EXTENSION) ?: 'png';
-                    return 'data:image/' . $ext . ';base64,' . base64_encode(file_get_contents($lp));
-                }
-            }
-
-            $storeBaseUrl = rtrim(env('MAIN_URL', url('/')), '/') . '/';
-            $mainUrl = \Illuminate\Support\Str::startsWith($url, 'http') ? $url : $storeBaseUrl . 'uploads/' . $clean;
-            try {
-                $ctx = stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true], 'ssl' => ['verify_peer' => false]]);
-                $content = @file_get_contents($mainUrl, false, $ctx);
-                if ($content && !str_starts_with(ltrim($content), '<!doctype') && !str_starts_with(ltrim($content), '<html')) {
-                    $ext = pathinfo($mainUrl, PATHINFO_EXTENSION) ?: 'png';
-                    return 'data:image/' . $ext . ';base64,' . base64_encode($content);
-                }
-            } catch (\Exception $e) {}
-
-            return null;
-        };
-
         $mockupBase64 = '';
         $mockupViews = [];
-
-        if (!empty($slot->design_id)) {
-            $cDesign = DB::table('customproduct_designs')->where('id', $slot->design_id)->first();
-            if ($cDesign) {
-                $customProd = DB::table('customproducts')->where('id', $cDesign->customproduct_id)->first();
-                $sidesMap = [
-                    'front' => ['preview' => $cDesign->preview_image_front, 'base' => $customProd->front_mockup ?? 'img/tshirt-front.png'],
-                    'back' => ['preview' => $cDesign->preview_image_back, 'base' => $customProd->back_mockup ?? 'img/tshirt-back.png'],
-                    'right_shoulder' => ['preview' => $cDesign->preview_image_right_shoulder, 'base' => $customProd->right_shoulder_mockup ?? 'img/tshirt-right-shoulder.png'],
-                    'left_shoulder' => ['preview' => $cDesign->preview_image_left_shoulder, 'base' => $customProd->left_shoulder_mockup ?? 'img/tshirt-left-shoulder.png'],
-                ];
-
-                foreach ($sidesMap as $side => $paths) {
-                    $imgUrl = !empty($paths['preview']) ? $paths['preview'] : $paths['base'];
-                    if (!empty($imgUrl)) {
-                        $b64 = $getImageBase64($imgUrl);
-                        if ($b64) $mockupViews[$side] = $b64;
-                    }
-                }
-            }
-        }
-
-        if (empty($mockupViews) && !empty($slot->preview_screenshot_url)) {
-            $raw = $slot->preview_screenshot_url;
-            $dict = json_decode($raw, true);
-            if (is_array($dict)) {
-                foreach ($dict as $vKey => $vUrl) {
-                    $b64 = $getImageBase64($vUrl);
-                    if ($b64) $mockupViews[$vKey] = $b64;
-                }
-            } else {
-                $b64 = $getImageBase64($raw);
-                if ($b64) $mockupViews['front'] = $b64;
+        foreach ($this->orderMockupPaths($slot) as $side => $file) {
+            $bytes = file_get_contents($file);
+            $mime = mime_content_type($file);
+            if ($bytes !== false && $mime) {
+                $mockupViews[$side] = "data:{$mime};base64,".base64_encode($bytes);
             }
         }
 

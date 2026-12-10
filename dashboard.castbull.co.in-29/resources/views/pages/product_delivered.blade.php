@@ -89,5 +89,5 @@
     </script>
     {{-- <script src="{{ URL::asset('assets/libs/flatpickr/f    latpickr.min.js') }}"></script> --}}
 
-    <script src="{{ URL::asset('assets/js/app/ProductcompletePage.js') }}"></script>
+    <script src="{{ URL::asset('assets/js/app/ProductcompletePage.js') }}?v=2"></script>
 @endsection

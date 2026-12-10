@@ -32,7 +32,7 @@
         <div class="cs_height_45 cs_height_lg_40"></div>
         <div class="row">
           <div class="col-lg-12 d-flex justify-content-between align-items-center">
-            <label class="cs_shop-label mb-0">{{ gt('Select Shipping Address') }} *</label>
+            <label class="cs_shop-label mb-0" for="address-selector">{{ gt('Select Shipping Address') }} *</label>
             <a href="{{ route('myaccount') }}#address" class="cs_btn_link text-primary fw-bold" style="font-size: 13px;">+ {{ gt('Add New Address') }}</a>
           </div>
           <div class="col-lg-12">
@@ -66,8 +66,8 @@
           </div>
           <div class="col-lg-12">
             <div class="premium-form-group">
-              <label class="premium-form-label">{{ gt('Street address') }} *</label>
-              <input type="text" id="billing-address" class="premium-form-input" readonly style="background-color: #f9fafb !important;">
+              <label for="billing-address" class="premium-form-label">{{ gt('Street address') }} *</label>
+              <textarea id="billing-address" class="premium-form-input" rows="3" readonly style="background-color: #f9fafb !important;"></textarea>
             </div>
           </div>
           <div class="col-lg-12">
@@ -87,8 +87,8 @@
         <h2 class="cs_checkout-title">{{ gt('Additional information') }}</h2>
         <div class="cs_height_25 cs_height_lg_25"></div>
         <div class="premium-form-group">
-          <label class="premium-form-label">{{ gt('Order notes (optional)') }}</label>
-          <textarea cols="30" rows="6" class="premium-form-input" placeholder="{{ gt('Special instructions for delivery...') }}"></textarea>
+          <label for="order-notes" class="premium-form-label">{{ gt('Order notes (optional)') }}</label>
+          <textarea id="order-notes" name="order_notes" maxlength="2000" cols="30" rows="6" class="premium-form-input" placeholder="{{ gt('Special instructions for delivery...') }}"></textarea>
         </div>
         <div style="display: none;">
           <div class="cs_height_30 cs_height_lg_30"></div>
@@ -156,8 +156,14 @@
                   <td class='text-end'>{{ format_currency($item->price * $item->product_quantity) }}</td>
                 </tr>
                 @endforeach
+                @if($roundingAdjustment != 0)
+                  <tr>
+                    <td>{{ gt('Currency rounding adjustment') }}</td>
+                    <td class="text-end">{{ $roundingAdjustment > 0 ? '+' : '-' }}{{ $currencySymbol }} {{ number_format(abs($roundingAdjustment), 2) }}</td>
+                  </tr>
+                @endif
                 <tr class='cs_semi_bold'>
-                  <td>{{ gt('Total') }}</td>
+                  <td>{{ gt('Order total') }}</td>
                   <td class='text-end'>{{ format_currency($subtotal) }}</td>
                 </tr>
               </tbody>
@@ -166,18 +172,23 @@
             <!-- <button id="place-order-btn" class="cs_btn cs_style_1 cs_fs_16 cs_medium w-100">{{ gt('Place Order (COD)') }}</button> -->
             <div class="cs_height_15"></div>
             @if(isset($totalQuantity) && isset($paypalMaxQty) && $totalQuantity <= $paypalMaxQty)
-              <button id="paypal-btn" class="cs_btn cs_style_1 cs_fs_16 cs_medium w-100" style="background:#0070BA">💳 {{ gt('Pay with PayPal') }}</button>
-              <div class="cs_height_15"></div>
+              @if($paypalQuote)
+                <p id="paypal-charge" class="mb-2">{{ gt('PayPal total') }} <strong>{{ $paypalQuote['currency'] }} {{ $paypalQuote['amount'] }}</strong></p>
+                <button id="paypal-btn" class="cs_btn cs_style_1 cs_fs_16 cs_medium w-100" style="background:#0070BA" aria-describedby="paypal-charge">💳 {{ gt('Pay with PayPal') }}</button>
+                <div class="cs_height_15"></div>
+              @else
+                <p class="alert alert-warning">{{ gt('PayPal total is temporarily unavailable. Reload checkout or use Bank Transfer.') }}</p>
+              @endif
               @else
               <div class="alert alert-warning mb-3" style="font-size: 14px; background-color: #fff3cd; color: #856404; border-color: #ffeeba; padding: 10px; border-radius: 5px;">
                 <i class="fas fa-info-circle me-1"></i> {{ gt('PayPal is only available for orders up to') }} {{ $paypalMaxQty ?? 10 }} {{ gt('items. For larger orders, please use Bank Transfer.') }}
               </div>
               @endif
-              <button id="bank-transfer-btn" class="cs_btn cs_style_1 cs_fs_16 cs_medium w-100" style="background:#2E5DD8">🏦 {{ gt('Bank Transfer') }}</button>
+              <button id="bank-transfer-btn" class="cs_btn cs_style_1 cs_fs_16 cs_medium w-100" style="background:#2E5DD8" aria-expanded="false" aria-controls="bank-country-container">🏦 {{ gt('Bank Transfer') }}</button>
 
               <!-- Bank Country Selection (Hidden by default, shown for Bank Transfer) -->
               <div id="bank-country-container" class="mt-3" style="display:none;">
-                <label class="premium-form-label mb-1" style="font-size: 12px; color: #4a5568;">{{ gt('Select Bank Country') }} *</label>
+                <label for="bank-country-selector" class="premium-form-label mb-1" style="font-size: 12px; color: #4a5568;">{{ gt('Select Bank Country') }} *</label>
                 <select id="bank-country-selector" class="premium-form-input premium-form-select" style="padding: 8px 12px; height: auto;">
                   <option value="">-- {{ gt('Choose Country') }} --</option>
                   @foreach($bankDetails->pluck('bank_country')->unique() as $country)
@@ -356,7 +367,7 @@
         if (phoneEl) phoneEl.value = details.address_phone_number || '';
 
         const addrEl = document.getElementById('billing-address');
-        if (addrEl) addrEl.value = details.address_line_one || '';
+        if (addrEl) addrEl.value = [details.address_line_one, details.address_line_two].filter(Boolean).join('\n');
 
         const cityEl = document.getElementById('billing-city');
         if (cityEl) cityEl.value = details.city || '';
@@ -385,10 +396,12 @@
       bankTransferBtn.addEventListener('click', function() {
         if (bankCountryContainer.style.display === 'none') {
           bankCountryContainer.style.display = 'block';
+          bankTransferBtn.setAttribute('aria-expanded', 'true');
           bankTransferBtn.innerHTML = "🏦 {{ gt('Cancel Bank Transfer') }}";
           bankTransferBtn.style.background = "#4a5568";
         } else {
           bankCountryContainer.style.display = 'none';
+          bankTransferBtn.setAttribute('aria-expanded', 'false');
           bankTransferBtn.innerHTML = "🏦 {{ gt('Bank Transfer') }}";
           bankTransferBtn.style.background = "#2E5DD8";
           document.getElementById('dynamic-bank-info').style.display = 'none';
@@ -411,11 +424,21 @@
     }
 
     // PayPal Payment
+    const paypalQuote = @json($paypalQuote);
     const paypalBtn = document.getElementById('paypal-btn');
     if (paypalBtn) {
       paypalBtn.addEventListener('click', function() {
         startPayPalPayment();
       });
+    }
+
+    const confirmBankBtn = document.getElementById('confirm-bank-transfer-btn');
+    const orderButtons = [placeOrderBtn, paypalBtn, bankTransferBtn, confirmBankBtn].filter(Boolean);
+
+    function showOrderError(message) {
+      hideLoader();
+      orderButtons.forEach(button => { button.disabled = false; });
+      Swal.fire(@json(gt('Error')), message || @json(gt('Something went wrong')), 'error');
     }
 
     function submitOrder(method, paymentData = {}) {
@@ -425,9 +448,12 @@
         return;
       }
 
-      if (placeOrderBtn) placeOrderBtn.disabled = true;
-      if (paypalBtn) paypalBtn.disabled = true;
-      if (document.getElementById('bank-transfer-btn')) document.getElementById('bank-transfer-btn').disabled = true;
+      if (method === 'mp' && !bankCountrySelector?.value) {
+        Swal.fire(@json(gt('Warning')), @json(gt('Please select a bank country')), 'warning');
+        return;
+      }
+
+      orderButtons.forEach(button => { button.disabled = true; });
 
       showLoader("{{ gt('Placing your order...') }}");
 
@@ -438,6 +464,8 @@
           _token: "{{ csrf_token() }}",
           address_id: addressId,
           payment_method: method,
+          cart_review: @json($cartReview),
+          order_notes: document.getElementById('order-notes').value,
           printing_method: document.querySelector('input[name="printing_method"]:checked')?.value,
           bank_country: method === 'mp' ? document.getElementById('bank-country-selector').value : null,
           ...paymentData
@@ -451,19 +479,13 @@
               window.location.href = res.redirect;
             }
           } else {
-            hideLoader();
-            Swal.fire("{{ gt('Error') }}", res.message, 'error');
-            if (placeOrderBtn) placeOrderBtn.disabled = false;
-            if (paypalBtn) paypalBtn.disabled = false;
-            if (document.getElementById('bank-transfer-btn')) document.getElementById('bank-transfer-btn').disabled = false;
+            showOrderError(res.message);
           }
         },
         error: function(xhr) {
-          hideLoader();
-          Swal.fire("{{ gt('Error') }}", xhr.responseJSON.message || "{{ gt('Something went wrong') }}", 'error');
-          if (placeOrderBtn) placeOrderBtn.disabled = false;
-          if (paypalBtn) paypalBtn.disabled = false;
-          if (document.getElementById('bank-transfer-btn')) document.getElementById('bank-transfer-btn').disabled = false;
+          showOrderError(xhr.status === 0
+            ? @json(gt('Connection lost. Reconnect and try again.'))
+            : xhr.responseJSON?.message);
         }
       });
     }
@@ -495,7 +517,6 @@
     }
 
     // Confirm Bank Transfer Order
-    const confirmBankBtn = document.getElementById('confirm-bank-transfer-btn');
     if (confirmBankBtn) {
       confirmBankBtn.addEventListener('click', function() {
         submitOrder('mp');
@@ -518,6 +539,10 @@
         data: {
           _token: "{{ csrf_token() }}",
           address_id: addressId,
+          cart_review: @json($cartReview),
+          order_notes: document.getElementById('order-notes').value,
+          quoted_currency: paypalQuote.currency,
+          quoted_amount: paypalQuote.amount,
           printing_method: document.querySelector('input[name="printing_method"]:checked')?.value
         },
         success: function(res) {

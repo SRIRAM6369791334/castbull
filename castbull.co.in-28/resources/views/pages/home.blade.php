@@ -3,27 +3,45 @@
 @section('content')
     <!-- Start hero -->
   <section class="cs_slider position-relative">
-    <div class="cs_slider_container" data-autoplay="0" data-loop="1" data-speed="800" data-center="0" data-slides-per-view="1" data-fade-slide="0">
+    <div class="cs_slider_container" data-autoplay="5000" data-loop="1" data-speed="800" data-center="0" data-slides-per-view="1" data-fade-slide="0">
       <div class="cs_slider_wrapper">
         @foreach($bannerImages as $banner)
         <div class="slick_slide_in">
           <div class="cs_hero cs_style_1">
             <div class="cs_hero_text">
-              <h1 class="cs_heto_title cs_fs_67 reveal-text serif-heading">{!! $banner->title !!}</h1>
+              <h1 class="cs_heto_title cs_fs_67 reveal-text serif-heading" style="overflow-wrap: anywhere;">{!! $banner->title !!}</h1>
               <p class="cs_heto_subtitle fade-in-up">{!! $banner->subtitle !!}</p>
-              <a href="/sample" class="cs_btn cs_style_1 cs_fs_16 cs_medium fade-in-up luxury_btn">{{ gt('Explore Collection') }}</a>
+              <a href="{{ $banner->collectionUrl() }}" class="cs_btn cs_style_1 cs_fs_16 cs_medium fade-in-up luxury_btn">{{ $banner->button_text ?: gt('Explore Collection') }}</a>
             </div>
             <div class="cs_hero_thumb cs_bg_filed parallax-container">
-                <div class="cs_hero_thumb_img" data-src="{{ env('MAIN_URL') }}images/{{ $banner->banner_image }}" style="width: 100%; height: 100%; background-size: cover; background-position: center;"></div>
+                <div class="cs_hero_thumb_img" style="width: 100%; height: 100%; background-size: cover; background-position: center; background-image: url('{{ rtrim(env('MAIN_URL', config('app.url')), '/') }}/images/{{ $banner->banner_image }}'), url('{{ asset('img/banner1.jpg') }}');"></div>
             </div>
           </div>
         </div>
         @endforeach
       </div>
       <div class="cs_pagination cs_style_1"></div>
+      @if($bannerImages->count() > 1)
+        <div class="d-flex justify-content-center gap-2 mt-3">
+          <button type="button" class="cs_left_arrow btn btn-outline-dark" aria-label="{{ gt('Previous banner') }}">&#8592;</button>
+          <button type="button" class="cs_right_arrow btn btn-outline-dark" aria-label="{{ gt('Next banner') }}">&#8594;</button>
+        </div>
+      @endif
     </div>
   </section>
   <!-- End hero -->
+  @if($featuredSamples->isNotEmpty())
+    <section class="container my-5">
+      <h2>{{ gt('Samples') }}</h2>
+      <ul class="row g-3 list-unstyled">
+        @foreach($featuredSamples as $sample)
+          <li class="col-sm-6 col-lg-3">
+            <a class="d-block border rounded p-3 text-break" href="{{ url('/sample') }}#sample-{{ $sample->id }}">{{ $sample->title }}</a>
+          </li>
+        @endforeach
+      </ul>
+    </section>
+  @endif
   <!-- Start icon boxes -->
   <section class="premium-contact-section">
     <div class="animated-gradient-bg"></div>

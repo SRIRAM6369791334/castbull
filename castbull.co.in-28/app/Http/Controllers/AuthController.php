@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Mail\ForgotPasswordOTP;
 use App\Mail\RegistrationSuccess;
+use App\Models\Cart;
 use App\Models\User;
 use App\Models\UserAddress;
 use Illuminate\Http\Request;
@@ -57,7 +58,7 @@ class AuthController extends Controller
             'gst_number' => $request->gst_number,
         ]);
 
-        UserAddress::create([
+        $address = UserAddress::create([
             'user_id' => $user->user_id,
             'address_username' => $user->name,
             'address_line_one' => $request->address_line_one,
@@ -70,6 +71,9 @@ class AuthController extends Controller
             'address_type_id' => 1, // Home by default
             'country' => $request->country,
         ]);
+
+        $user->user_default_address_id = $address->id;
+        $user->save();
 
         Auth::login($user);
 
@@ -88,8 +92,12 @@ class AuthController extends Controller
         return redirect()->route('myaccount')->with('success', 'Registration successful! Welcome to Saaluvesa.');
     }
 
-    public function showLogin()
+    public function showLogin(Request $request)
     {
+        if ($request->query('return_to') === 'bulk-order') {
+            $request->session()->put('login_return_to_bulk_order', true);
+        }
+
         return view('pages.login');
     }
 
@@ -100,14 +108,22 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
-        if (Auth::attempt($credentials)) {
+        // Merge only after password validation and before the guard rotates the session ID.
+        $guestSessionId = $request->session()->getId();
+        if (Auth::attemptWhen($credentials, function (User $user) use ($guestSessionId) {
+            Cart::mergeGuestCart($user, $guestSessionId);
+
+            return true;
+        })) {
             $request->session()->regenerate();
+            $returnToBulkOrder = $request->session()->pull('login_return_to_bulk_order');
 
             if ($request->ajax()) {
-                return response()->json(['success' => true, 'message' => 'Logged in successfully!', 'redirect' => route('myaccount')]);
+                return response()->json(['success' => true, 'message' => 'Logged in successfully!', 'redirect' => route($returnToBulkOrder ? 'bulk.order' : 'myaccount')]);
             }
 
-            return redirect()->intended('myaccount')->with('success', 'Logged in successfully!');
+            return ($returnToBulkOrder ? redirect()->route('bulk.order') : redirect()->intended(route('myaccount')))
+                ->with('success', 'Logged in successfully!');
         }
 
         if ($request->ajax()) {

@@ -92,7 +92,7 @@
                                 <div class="mb-3">
                                     <label class="form-label" for="add_bannerImages_title">Title</label>
                                     <input type="text" class="form-control" id="add_bannerImages_title"
-                                        name="title" placeholder="Title" required maxlength="25">
+                                        name="title" placeholder="Title" required maxlength="255">
                                 </div>
                             </div>
                             <div class="col-md-12">
@@ -104,6 +104,8 @@
                             </div>
                             <div class="col-md-12">
                                 <div class="mb-3">
+                                    <label class="form-label" for="add_bannerImageButtonUrl">Collection destination</label>
+                                    <input type="text" class="form-control mb-3" id="add_bannerImageButtonUrl" name="button_url" placeholder="/sample" maxlength="500">
                                     <label class="form-label" for="add_bannerImageImage">Banner Image</label>
                                     <span class="dark-asterisk">*(489* 700)(Only
                                         png,jpg,jpeg)</span>
@@ -150,7 +152,7 @@
                                 <div class="mb-3">
                                     <label class="form-label" for="edit_bannerImages_title">Title</label>
                                     <input type="text" class="form-control" id="edit_bannerImages_title"
-                                        name="title" placeholder="Title" required maxlength="25">
+                                        name="title" placeholder="Title" required maxlength="255">
                                 </div>
                             </div>
                             <div class="col-md-12">
@@ -162,6 +164,8 @@
                             </div>
                             <div class="col-md-12">
                                 <div class="mb-3">
+                                    <label class="form-label" for="edit_bannerImageButtonUrl">Collection destination</label>
+                                    <input type="text" class="form-control mb-3" id="edit_bannerImageButtonUrl" name="button_url" placeholder="/sample" maxlength="500">
                                     <label class="form-label" for="edit_bannerImageImage">Banner Image*</label>
                                     <input type="file" class="form-control" id="edit_bannerImageImage"
                                         placeholder="BannerImageImage" name="banner_image" accept=".png, .jpg, .jpeg"
@@ -222,12 +226,16 @@
                         <div class="mb-3">
                             <label class="form-label" for="add_webImage_title">Title</label>
                             <input type="text" class="form-control" id="add_webImage_title"
-                                name="title" placeholder="Title" required maxlength="25">
+                                name="title" placeholder="Title" required maxlength="255">
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="add_webImage_subtitle">Subtitle</label>
                             <input type="text" class="form-control" id="add_webImage_subtitle"
                                 name="subtitle" placeholder="Subtitle" required maxlength="75">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="add_webImageButtonUrl">Button destination</label>
+                            <input type="text" class="form-control" id="add_webImageButtonUrl" name="button_url" placeholder="/sample#sample-20" maxlength="500">
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="add_webImageImage">Banner Image</label>
@@ -264,7 +272,7 @@
                                 <div class="mb-3">
                                     <label class="form-label" for="edit_webImage_title">Title</label>
                                     <input type="text" class="form-control" id="edit_webImage_title"
-                                        name="title" placeholder="Title" required maxlength="25">
+                                        name="title" placeholder="Title" required maxlength="255">
                                 </div>
                             </div>
                             <div class="col-md-12">
@@ -273,6 +281,10 @@
                                     <input type="text" class="form-control" id="edit_webImage_subtitle"
                                         name="subtitle" placeholder="Subtitle" required maxlength="75">
                                 </div>
+                            </div>
+                            <div class="col-md-12 mb-3">
+                                <label class="form-label" for="edit_webImageButtonUrl">Button destination</label>
+                                <input type="text" class="form-control" id="edit_webImageButtonUrl" name="button_url" placeholder="/sample#sample-20" maxlength="500">
                             </div>
                             <input type="hidden" id="existing_web_image" name="existing_image" />
                             <div class="col-md-12">
@@ -333,5 +345,5 @@
         window.csrfToken = "{{ csrf_token() }}";
     </script>
     <script src="{{ asset('assets/libs/sortable/sortable.js') }}"></script>
-    <script src="{{ URL::asset('assets/js/app/BannerImagesPage.js') }}"></script>
+    <script src="{{ URL::asset('assets/js/app/BannerImagesPage.js') }}?v=4"></script>
 @endsection

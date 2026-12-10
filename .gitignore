@@ -38,11 +38,6 @@ quotation_*.png
 /database/backups/
 /scratch/
 
-# Playwright
-/playwright-report/
-/test-results/
-/artifacts
-
 # NAS Deployment (secrets & runtime state)
 gtms_deploy_key
 gtms_deploy_key.pub
@@ -51,3 +46,38 @@ known_good_image.txt
 
 # Lessons learned & project state (auto-generated, not needed in repo)
 lessons_learned.md
+
+# Local QA and browser output
+.env.before-testing
+/.qa-cleanup/
+/artifacts/
+/screenshots/
+playwright-report/
+test-results/
+
+# Local database files
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal
+
+# Runtime uploads and local copies of shared storage
+/castbull.co.in-28/public/dev-tools/
+/castbull.co.in-28/public/saitechno/
+/castbull.co.in-28/public/uploads/
+/dashboard.castbull.co.in-29/public/uploads/
+/dashboard.castbull.co.in-29/public/images/banner_images/
+/dashboard.castbull.co.in-29/public/images/bulk_orders/
+/dashboard.castbull.co.in-29/public/images/category_images/
+/dashboard.castbull.co.in-29/public/images/custom_products/
+/dashboard.castbull.co.in-29/public/images/design_variants/
+/dashboard.castbull.co.in-29/public/images/designs/
+/dashboard.castbull.co.in-29/public/images/samples/
+
+# Dompdf generates these from the original font files
+/dashboard.castbull.co.in-29/storage/fonts/installed-fonts.json
+/dashboard.castbull.co.in-29/storage/fonts/*.afm.json
+/dashboard.castbull.co.in-29/storage/fonts/*.ufm*
+/dashboard.castbull.co.in-29/storage/fonts/notosans_*.ttf
+/dashboard.castbull.co.in-29/storage/fonts/notosanstamil_*.ttf
+/dashboard.castbull.co.in-29/storage/fonts/outfit_*.ttf

@@ -51,12 +51,17 @@
     </style>
 </head>
 <body>
+@unless($isPdf ?? false)
 @include('components.invoice_language_selector', ['orderId' => $order->order_id ?? ($invoiceNumber ?? null)])
+@endunless
 
 
 <table class="no-border" style="margin-bottom: 10px;">
     <tr>
         <td colspan="4" class="header-title">PACKING LIST</td>
+    </tr>
+    <tr>
+        <td colspan="4"><strong>Order ID:</strong> {{ $order->order_id }}</td>
     </tr>
     <tr>
         <td colspan="4" style="padding-bottom: 15px; border: none;">
@@ -133,7 +138,9 @@
                 {!! nl2br(e($invoiceData['receiver_address'] ?? '')) !!}
             @else
                 <strong>{{ $order?->orderAddress?->address_username ?? ($order?->customer?->name ?? 'N/A') }}</strong><br>
-                {{ $order?->orderAddress?->address_line_one ?? '' }}, {{ $order?->orderAddress?->city ?? '' }},<br>
+                {{ $order?->orderAddress?->address_line_one ?? '' }}<br>
+                @if($order?->orderAddress?->address_line_two){{ $order->orderAddress->address_line_two }}<br>@endif
+                {{ $order?->orderAddress?->city ?? '' }},
                 {{ $order?->orderAddress?->state?->state_name ?? '' }} - {{ $order?->orderAddress?->pincode ?? '' }}
             @endif
         </td>
@@ -143,7 +150,9 @@
                 {!! nl2br(e($invoiceData['receiver_address'] ?? '')) !!}
             @else
                 <strong>{{ $order?->orderAddress?->address_username ?? ($order?->customer?->name ?? 'N/A') }}</strong><br>
-                {{ $order?->orderAddress?->address_line_one ?? '' }}, {{ $order?->orderAddress?->city ?? '' }},<br>
+                {{ $order?->orderAddress?->address_line_one ?? '' }}<br>
+                @if($order?->orderAddress?->address_line_two){{ $order->orderAddress->address_line_two }}<br>@endif
+                {{ $order?->orderAddress?->city ?? '' }},
                 {{ $order?->orderAddress?->state?->state_name ?? '' }} - {{ $order?->orderAddress?->pincode ?? '' }}
             @endif
         </td>
@@ -316,6 +325,7 @@
     </table>
 </div>
 
+@unless($isPdf ?? false)
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script>
     function downloadPDF() {
@@ -371,6 +381,7 @@
         }
     });
 </script>
+@endunless
 
 </body>
 </html>

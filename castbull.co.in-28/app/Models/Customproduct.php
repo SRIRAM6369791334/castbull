@@ -62,11 +62,27 @@ class Customproduct extends Model
         return $this->hasMany(ProductColor::class, 'customproduct_id');
     }
 
+    public function hasAvailableColor(?string $name, ?int $colorId = null): bool
+    {
+        if ($colorId) {
+            return $this->colors()->active()->whereKey($colorId)->when($name !== null, fn ($query) => $query->where('color_name', $name))->exists();
+        }
+
+        if ($this->colors()->exists()) {
+            return $this->colors()->active()->where('color_name', $name)->exists();
+        }
+
+        $legacyColors = $this->getAttribute('colors');
+        return is_array($legacyColors) && $legacyColors !== []
+            ? in_array($name, $legacyColors, true)
+            : in_array(strtolower($name ?? ''), ['', 'default', 'white'], true);
+    }
+
     /**
      * Scope to get only active products
      */
     public function scopeActive($query)
     {
-        return $query->where('status', 'active');
+        return $query->where('status', 'active')->where(fn ($query) => $query->where('is_active', 1)->orWhereNull('is_active'));
     }
 }

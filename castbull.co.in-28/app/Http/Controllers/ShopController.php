@@ -6,6 +6,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Product;
 use App\Models\Category;
+use App\Services\ShopInventory;
+use Illuminate\Support\Facades\DB;
 
 class ShopController extends Controller
 {
@@ -29,13 +31,14 @@ class ShopController extends Controller
 
         $products = $query->paginate(12);
 
-        return view('pages.shop', compact('categories', 'products'));
+        $productsWithVariants = $this->productsWithVariants($products->getCollection());
+        return view('pages.shop', compact('categories', 'products', 'productsWithVariants'));
     }
 
     /**
      * Show single product details.
      */
-    public function show($id)
+    public function show($id, ShopInventory $inventory)
     {
         $product = Product::with(['category', 'subcategory'])->findOrFail($id);
         
@@ -45,6 +48,14 @@ class ShopController extends Controller
                             ->take(6)
                             ->get();
 
-        return view('pages.product-details', compact('product', 'relatedProducts'));
+        $variants = $inventory->variants($product)->orderBy('id')->get();
+        $availableStock = $inventory->totalAvailable($product);
+        $productsWithVariants = $this->productsWithVariants($relatedProducts);
+        return view('pages.product-details', compact('product', 'relatedProducts', 'variants', 'availableStock', 'productsWithVariants'));
+    }
+
+    private function productsWithVariants($products)
+    {
+        return DB::table('product_varient')->whereIn('product_id', $products->modelKeys())->distinct()->pluck('product_id');
     }
 }

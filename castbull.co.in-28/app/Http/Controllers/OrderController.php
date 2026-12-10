@@ -6,7 +6,10 @@ use App\Mail\AdminOrderNotification;
 use App\Mail\OrderSuccess;
 use App\Models\Cart;
 use App\Models\CustomproductDesign;
+use App\Models\Product;
 use App\Models\ProductOrder;
+use App\Services\ShopInventory;
+use Illuminate\Validation\ValidationException;
 use App\Models\ProductOrderDetail;
 use App\Models\ProductOrderUserAddress;
 use App\Models\SampleOrderFullDetail;
@@ -33,7 +36,7 @@ class OrderController extends Controller
         $user = Auth::user();
         $sessionId = session()->getId();
 
-        $query = Cart::with('design');
+        $query = Cart::with(['design', 'sample']);
 
         if ($user) {
             $query->where('user_id', $user->user_id);
@@ -47,22 +50,41 @@ class OrderController extends Controller
             return redirect()->route('cart.index')->with('error', 'Your cart is empty.');
         }
 
+        if ($cartItems->contains(fn (Cart $item) => $item->hasUnavailableSample())) {
+            return redirect()->route('cart.index');
+        }
+
         // Addresses only for logged in users
         $addresses = $user ? UserAddress::where('user_id', $user->user_id)->get() : collect([]);
-        $defaultAddress = $addresses->where('is_default', 1)->first() ?? $addresses->first();
+        $defaultAddress = $addresses->firstWhere('id', $user?->user_default_address_id) ?? $addresses->first();
 
         $subtotal = $cartItems->sum(function($item) {
             return $item->price * $item->product_quantity;
         });
 
+        $currency = session('currency', 'INR');
+        $currencyService = app(CurrencyService::class);
+        $displayTotal = $currencyService->convert('INR', $currency, $subtotal);
+        $lineTotal = $cartItems->sum(fn ($item) => $currencyService->convert('INR', $currency, $item->price * $item->product_quantity));
+        $roundingAdjustment = round($displayTotal - $lineTotal, 2);
+        $currencySymbol = $currencyService->getSupportedCurrencies()[$currency]['symbol'] ?? '₹';
         $bankDetails = BankDetails::all();
 
-    $totalQuantity = $cartItems->sum('product_quantity');
-    $checkoutSetting = \App\Models\CheckoutSetting::first();
-    $paypalMaxQty = $checkoutSetting ? $checkoutSetting->paypal_max_quantity : 10;
+        $totalQuantity = $cartItems->sum('product_quantity');
+        $checkoutSetting = \App\Models\CheckoutSetting::first();
+        $paypalMaxQty = $checkoutSetting ? $checkoutSetting->paypal_max_quantity : 10;
+        $cartReview = $this->cartReview($cartItems);
+        $paypalQuote = null;
+        if ($totalQuantity <= $paypalMaxQty) {
+            try {
+                $paypalQuote = $this->paypalQuote($subtotal);
+            } catch (\Exception $e) {
+                report($e);
+            }
+        }
 
-    return view('pages.checkout', compact('cartItems', 'addresses', 'defaultAddress', 'subtotal', 'bankDetails', 'totalQuantity', 'paypalMaxQty'));
-}
+        return view('pages.checkout', compact('cartItems', 'addresses', 'defaultAddress', 'subtotal', 'bankDetails', 'totalQuantity', 'paypalMaxQty', 'paypalQuote', 'cartReview', 'roundingAdjustment', 'currencySymbol'));
+    }
 
     /**
      * Handle the order placement and data snapshotting.
@@ -79,7 +101,9 @@ class OrderController extends Controller
             'address_id' => 'required|exists:user_addresses,id',
             'payment_method' => 'required|string',
             'printing_method' => 'required|string|in:CTF,DTG',
-            'bank_country' => 'nullable|string',
+            'bank_country' => 'required_if:payment_method,mp|nullable|string|exists:bank_details,bank_country',
+            'cart_review' => 'nullable|string|size:64',
+            'order_notes' => 'nullable|string|max:2000',
             'paypal_order_id' => 'nullable|string',
             'paypal_payer_id' => 'nullable|string',
         ]);
@@ -148,6 +172,7 @@ class OrderController extends Controller
             $addressId = $checkoutData['address_id'];
             
             $address = UserAddress::findOrFail($addressId);
+            $stockDebits = $this->deductShopItems($cartItems);
 
             // 1. Create ProductOrder
             $orderId = $this->generateOrderId();
@@ -187,15 +212,17 @@ class OrderController extends Controller
             ]);
 
             // 2. Create ProductOrderDetail & Deduct Stock
-            foreach ($cartItems as $item) {
+            foreach ($cartItems as $index => $item) {
                 $designSnapshot = null;
                 if ($item['product_type'] === 'custom' && isset($item['design_id'])) {
                     $designSnapshot = $this->captureDesignSnapshot($order->order_id, $item);
                 }
 
                 \App\Models\ProductOrderDetail::create([
+                    'stock_debit' => $stockDebits[$index] ?? null,
                     'order_id' => $order->order_id,
                     'product_id' => $item['product_id'],
+                    'product_varient_id' => $item['product_varient_id'] ?? null,
                     'product_name' => $item['product_name'],
                     'product_image' => $item['product_image'],
                     'product_rate' => $item['price'],
@@ -219,7 +246,6 @@ class OrderController extends Controller
                 ]);
 
                 // Update Stock
-                $this->decrementStock($item['product_id'], $item['product_type'], $item['product_quantity']);
             }
 
             // 3. Create SampleOrderFullDetail
@@ -260,6 +286,9 @@ class OrderController extends Controller
                 'redirect' => route('order.success') . '?id=' . $order->order_id
             ]);
 
+        } catch (ValidationException $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->validator->errors()->first()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['success' => false, 'message' => 'Failed to place order: ' . $e->getMessage()], 500);
@@ -335,23 +364,6 @@ class OrderController extends Controller
             ], 400);
         }
 
-        try {
-            // Capture the PayPal payment
-            $paypalService = new PayPalService();
-            $captureResult = $paypalService->captureOrder($request->paypal_order_id);
-            
-            // Extract payer ID from capture result
-            $payerID = $captureResult['payer']['payer_id'] ?? null;
-            $captureID = $captureResult['purchase_units'][0]['payments']['captures'][0]['id'] ?? null;
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Payment capture failed: ' . $e->getMessage()
-            ], 500);
-        }
-
-        // Payment Captured. Create Order from Session Data.
         DB::beginTransaction();
         try {
             $cartItems = collect($checkoutData['cart_items']);
@@ -359,6 +371,18 @@ class OrderController extends Controller
             $addressId = $checkoutData['address_id'];
             
             $address = UserAddress::findOrFail($addressId);
+            $stockDebits = $this->deductShopItems($cartItems);
+
+            // Reject unavailable stock before capturing payment.
+            try {
+                $captureResult = (new PayPalService())->captureOrder($request->paypal_order_id);
+            } catch (\Exception $e) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'Payment capture failed: ' . $e->getMessage()], 500);
+            }
+
+            $payerID = $captureResult['payer']['payer_id'] ?? null;
+            $captureID = $captureResult['purchase_units'][0]['payments']['captures'][0]['id'] ?? null;
 
             // 1. Create ProductOrder
             $orderId = $this->generateOrderId();
@@ -391,18 +415,21 @@ class OrderController extends Controller
                 'exchange_rate' => $checkoutData['exchange_rate'] ?? 1.0,
                 'printing_method' => $checkoutData['printing_method'] ?? 'CTF',
                 'bank_country' => $checkoutData['bank_country'] ?? null,
+                'order_notes' => $checkoutData['order_notes'] ?? null,
             ]);
 
             // 2. Create ProductOrderDetail & Deduct Stock
-            foreach ($cartItems as $item) {
+            foreach ($cartItems as $index => $item) {
                 $designSnapshot = null;
                 if ($item['product_type'] === 'custom' && isset($item['design_id'])) {
                     $designSnapshot = $this->captureDesignSnapshot($order->order_id, $item);
                 }
 
                 \App\Models\ProductOrderDetail::create([
+                    'stock_debit' => $stockDebits[$index] ?? null,
                     'order_id' => $order->order_id,
                     'product_id' => $item['product_id'],
+                    'product_varient_id' => $item['product_varient_id'] ?? null,
                     'product_name' => $item['product_name'],
                     'product_image' => $item['product_image'],
                     'product_rate' => $item['price'],
@@ -425,7 +452,6 @@ class OrderController extends Controller
                     'preview_screenshot_url' => $item['preview_screenshot_url'] ?? null,
                 ]);
 
-                $this->decrementStock($item['product_id'], $item['product_type'], $item['product_quantity']);
             }
 
             // 3. Create SampleOrderFullDetail
@@ -464,6 +490,9 @@ class OrderController extends Controller
                 'redirect' => route('order.success') . '?id=' . $order->order_id
             ]);
 
+        } catch (ValidationException $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->validator->errors()->first()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['success' => false, 'message' => 'Failed to place order: ' . $e->getMessage()], 500);
@@ -475,28 +504,31 @@ class OrderController extends Controller
      */
     private function processDirectOrder(Request $request, $user)
     {
-        $cartItems = Cart::where('user_id', $user->user_id)->with('design')->get();
-        if ($cartItems->isEmpty()) {
-            return response()->json(['success' => false, 'message' => 'Cart is empty.'], 422);
-        }
-
-        // Validate Stock
-        foreach ($cartItems as $item) {
-             $error = $this->checkStock($item->product_id, $item->product_type, $item->product_quantity, $item->product_name);
-             if ($error) return response()->json(['success' => false, 'message' => $error], 422);
-        }
-
-        // Validate Quantity Limits
-        $qtyError = $this->checkQuantityLimits($cartItems);
-        if ($qtyError) return response()->json(['success' => false, 'message' => $qtyError], 422);
-
-        $address = UserAddress::findOrFail($request->address_id);
-        $totalAmount = $cartItems->sum(function($item) {
-            return $item->price * $item->product_quantity;
-        });
-
         DB::beginTransaction();
         try {
+            // Serialize submissions from the same customer before reading their cart.
+            $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $cartItems = Cart::where('user_id', $user->user_id)->with('design')->orderBy('id')->lockForUpdate()->get();
+            if ($request->filled('cart_review') && !hash_equals($this->cartReview($cartItems), $request->cart_review)) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => gt('Your cart changed. Reload checkout and review the current items and total before ordering.'),
+                ], 409);
+            }
+            if ($cartItems->isEmpty()) {
+                throw ValidationException::withMessages(['cart' => 'Cart is empty.']);
+            }
+
+            $qtyError = $this->checkQuantityLimits($cartItems);
+            if ($qtyError) {
+                throw ValidationException::withMessages(['quantity' => $qtyError]);
+            }
+
+            $address = UserAddress::findOrFail($request->address_id);
+            $totalAmount = $cartItems->sum(fn ($item) => $item->price * $item->product_quantity);
+            $stockDebits = $this->deductShopItems($cartItems);
+
              // 1. Create ProductOrder
             $orderId = $this->generateOrderId();
             $firstItem = $cartItems->first();
@@ -538,18 +570,21 @@ class OrderController extends Controller
                 'exchange_rate' => $exchangeRate,
                 'printing_method' => $request->printing_method,
                 'bank_country' => $request->bank_country,
+                'order_notes' => $request->order_notes,
             ]);
 
             // 2. Create Details & Deduct Stock
-            foreach ($cartItems as $item) {
+            foreach ($cartItems as $index => $item) {
                 $designSnapshot = null;
                 if ($item->product_type === 'custom' && isset($item->design_id)) {
                     $designSnapshot = $this->captureDesignSnapshot($order->order_id, $item->toArray());
                 }
 
                 \App\Models\ProductOrderDetail::create([
+                    'stock_debit' => $stockDebits[$index] ?? null,
                     'order_id' => $order->order_id,
                     'product_id' => $item->product_id,
+                    'product_varient_id' => $item->product_varient_id,
                     'product_name' => $item->product_name,
                     'product_image' => $item->product_image,
                     'product_rate' => $item->price,
@@ -572,7 +607,6 @@ class OrderController extends Controller
                     'preview_screenshot_url' => $item->preview_screenshot_url ?? null,
                 ]);
 
-                $this->decrementStock($item->product_id, $item->product_type, $item->product_quantity);
             }
 
             // 3. Full Details
@@ -582,7 +616,7 @@ class OrderController extends Controller
             $this->createOrderUserAddress($order, $user, $address);
 
             // 5. Clear Cart
-            Cart::where('user_id', $user->user_id)->delete();
+            Cart::where('user_id', $user->user_id)->whereKey($cartItems->modelKeys())->delete();
 
             DB::commit();
 
@@ -610,47 +644,63 @@ class OrderController extends Controller
                 'redirect' => route('order.success') . '?id=' . $order->order_id
             ]);
 
+        } catch (ValidationException $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->validator->errors()->first()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['success' => false, 'message' => 'Failed to place order: ' . $e->getMessage()], 500);
         }
     }
 
-    private function checkStock($productId, $type, $quantity, $productName) {
-        // Samples, own designs & custom designs are made to order — unlimited stock
-        if ($type === 'sample' || $type === 'custom' || $type === 'own') return null;
-        
-        $product = \App\Models\Design::find($productId);
-        
-        if (!$product) return "Product not found: $productName";
-        if (isset($product->stocks) && $product->stocks < $quantity) {
-            return "Insufficient stock for $productName. Only {$product->stocks} available.";
+    private function checkStock(Cart $item): ?string
+    {
+        if ($item->product_type !== 'product') {
+            return null;
         }
+
+        $product = Product::find($item->product_id);
+        if (!$product) {
+            return "Product not found: {$item->product_name}";
+        }
+
+        try {
+            $inventory = app(ShopInventory::class);
+            $variant = $inventory->variant($product, $item->product_varient_id);
+            $inventory->requireAvailable($item->product_quantity, $inventory->available($product, $variant), $product->product_name);
+        } catch (ValidationException $e) {
+            return $e->validator->errors()->first();
+        }
+
         return null;
     }
 
-    private function decrementStock($productId, $type, $quantity) {
-        // Samples, own designs & custom designs are made to order — no stock to decrement
-        if ($type === 'sample' || $type === 'custom' || $type === 'own') return;
-        
-        $product = \App\Models\Design::find($productId);
-        
-        if ($product && isset($product->stocks) && $product->stocks >= $quantity) {
-             $product->decrement('stocks', $quantity);
+    private function deductShopItems($items): array
+    {
+        $inventory = app(ShopInventory::class);
+        $shopItems = $items->where('product_type', 'product')->sortBy('product_id');
+        $debits = [];
+        foreach ($shopItems as $index => $item) {
+            $debits[$index] = $inventory->deduct(data_get($item, 'product_id'), data_get($item, 'product_varient_id'), (int) data_get($item, 'product_quantity'));
         }
-        
-        // Update productstocks table if exists
-        $stock = \App\Models\ProductStock::where('productid', $productId)->first();
-        if ($stock) {
-            $stock->decrement('availablestock', $quantity);
-            $stock->increment('salestock', $quantity);
-            $stock->update(['last_stockupdate_date' => now()]);
-        }
+
+        return $debits;
     }
 
     private function checkQuantityLimits($cartItems)
     {
         foreach ($cartItems as $item) {
+            if ($item->hasUnavailableSample()) {
+                return "Some selections for {$item->product_name} are no longer available. Remove the item and choose an available size.";
+            }
+
+            if ($item->product_type === 'custom') {
+                $product = \App\Models\Customproduct::active()->find($item->product_id);
+                if (!$product?->hasAvailableColor($item->product_color)) {
+                    return "The colour for {$item->product_name} is no longer available. Remove the item and choose an available colour.";
+                }
+            }
+
             $appSetting = get_app_setting($item->product_type);
             if ($appSetting) {
                 if ($item->product_quantity < $appSetting->min_quantity) {
@@ -771,11 +821,23 @@ class OrderController extends Controller
     {
         $orderId = $request->get('order_id');
         $order = null;
+        $orderItems = collect();
+        $orderCurrency = 'INR';
+        $orderTotal = 0;
+        $roundingAdjustment = 0;
         $bankDetails = null;
         
         if ($orderId) {
-            $order = ProductOrder::where('order_id', $orderId)->first();
+            $order = ProductOrder::where('order_id', $orderId)->where('user_id', $request->user()->user_id)->firstOrFail();
             if ($order) {
+                $orderCurrency = $order->receiptCurrency();
+                $orderTotal = $order->receiptAmount();
+                $rate = $order->receiptRate();
+                $orderItems = \App\Models\ProductOrderDetail::where('order_id', $order->order_id)->get();
+                foreach ($orderItems as $item) {
+                    $item->receipt_amount = round($item->product_total * $rate, 2);
+                }
+                $roundingAdjustment = round($orderTotal - $orderItems->sum('receipt_amount'), 2);
                 // Try from bank_country field first, then fallback to full details
                 $country = $order->bank_country;
                 if (!$country) {
@@ -794,7 +856,7 @@ class OrderController extends Controller
             $bankDetails = BankDetails::first();
         }
         
-        return view('pages.bank-details', compact('order', 'bankDetails'));
+        return view('pages.bank-details', compact('order', 'bankDetails', 'orderItems', 'orderCurrency', 'orderTotal', 'roundingAdjustment'));
     }
 
     /**
@@ -826,7 +888,7 @@ class OrderController extends Controller
 
         // Validate stock
         foreach ($cartItems as $item) {
-            $error = $this->checkStock($item->product_id, $item->product_type, $item->product_quantity, $item->product_name);
+            $error = $this->checkStock($item);
             if ($error) return response()->json(['success' => false, 'message' => $error], 422);
         }
 
@@ -933,6 +995,15 @@ class OrderController extends Controller
         $orderData['status_text'] = $order->status_text;
         $orderData['status_color'] = $order->status_color;
         $orderData['payment_status_text'] = $order->payment_status_text;
+        $orderData['receipt_symbol'] = $order->receiptSymbol();
+        $orderData['receipt_rate'] = $order->receiptRate();
+        $orderData['receipt_amount'] = $order->receiptAmount();
+        $orderData['payment_proof_url'] = $order->payment_proof ? route('order.payment_proof', ['orderId' => $order->order_id]) : null;
+        $orderData['can_upload_payment_proof'] = $order->payment_method === 'mp'
+            && (int) $order->delivery_status === 0 && (int) $order->payment_status !== 1 && !$order->is_cancelled;
+        $orderData['tracking_number'] = DB::table('product_tracking')->where('order_id', $order->order_id)
+            ->whereNotNull('awb_code')->where('awb_code', '!=', '')->where('awb_code', '!=', '0')->latest('id')->value('awb_code')
+            ?: $order->tracking_id;
         $orderData['payment_method_text'] = $order->payment_method_text;
         $orderData['order_type_text'] = $order->order_type_text;
         
@@ -968,7 +1039,13 @@ class OrderController extends Controller
     public function createPayPalPayment(Request $request)
     {
         $user = Auth::user();
-        $request->validate(['address_id' => 'required|exists:user_addresses,id']);
+        $request->validate([
+            'address_id' => 'required|exists:user_addresses,id',
+            'quoted_currency' => 'required_with:quoted_amount|string|size:3',
+            'quoted_amount' => 'required_with:quoted_currency|decimal:2',
+            'cart_review' => 'nullable|string|size:64',
+            'order_notes' => 'nullable|string|max:2000',
+        ]);
 
         $cartItems = Cart::where('user_id', $user->user_id)->with('design')->get();
         if ($cartItems->isEmpty()) {
@@ -977,7 +1054,7 @@ class OrderController extends Controller
 
         // Validate Stock
         foreach ($cartItems as $item) {
-             $error = $this->checkStock($item->product_id, $item->product_type, $item->product_quantity, $item->product_name);
+             $error = $this->checkStock($item);
              if ($error) return response()->json(['success' => false, 'message' => $error], 422);
         }
 
@@ -997,43 +1074,19 @@ class OrderController extends Controller
         });
 
         try {
-            $currencyService = app(\App\Services\CurrencyService::class);
-            $paypalService = new PayPalService();
-            
-            // 1. Determine target currency safely
-            $selectedCurrency = session('currency', 'INR');
-            $supportedCurrencies = $currencyService->getSupportedCurrencies();
-            
-            // PayPal's strictly supported currency list (3-letter ISO codes)
-            // Reference: https://developer.paypal.com/docs/reports/reference/paypal-supported-currencies/
-            $paypalSupported = [
-                'AUD', 'BRL', 'CAD', 'CNY', 'CZK', 'DKK', 'EUR', 'HKD', 
-                'HUF', 'ILS', 'INR', 'JPY', 'MYR', 'MXN', 'TWD', 'NZD', 
-                'NOK', 'PHP', 'PLN', 'GBP', 'RUB', 'SGD', 'SEK', 'CHF', 
-                'THB', 'USD'
-            ];
-
-            Log::info('PayPal Currency Check', [
-                'session_currency' => $selectedCurrency,
-                'in_app_supported' => array_key_exists($selectedCurrency, $supportedCurrencies),
-                'in_paypal_supported' => in_array($selectedCurrency, $paypalSupported),
-            ]);
-
-            // Fallback securely: If not in our app's supported list, or not supported by PayPal, fallback to INR
-            if (!array_key_exists($selectedCurrency, $supportedCurrencies) || !in_array($selectedCurrency, $paypalSupported)) {
-                Log::warning('Currency Fallback for PayPal', ['requested' => $selectedCurrency, 'fallback' => 'INR']);
-                $selectedCurrency = 'INR';
-            }
-
-            // 2. Convert from base currency (INR) to selected currency
-            // All product prices in the database are stored in INR
             $baseCurrency = 'INR';
-            $exchangeRate = 1.0;
-            $convertedAmount = $totalAmount;
+            $quote = $this->paypalQuote($totalAmount);
+            $selectedCurrency = $quote['currency'];
+            $convertedAmount = $quote['amount'];
+            $exchangeRate = $quote['rate'];
 
-            if ($baseCurrency !== $selectedCurrency) {
-                $exchangeRate = $currencyService->getRate($baseCurrency, $selectedCurrency);
-                $convertedAmount = round($totalAmount * $exchangeRate, 2);
+            if (($request->filled('cart_review') && !hash_equals($this->cartReview($cartItems), $request->cart_review)) || ($request->filled('quoted_amount') && (
+                $request->quoted_currency !== $selectedCurrency || $request->quoted_amount !== $convertedAmount
+            ))) {
+                return response()->json([
+                    'success' => false,
+                    'message' => gt('The PayPal total changed. Reload checkout and review the new total before paying.'),
+                ], 409);
             }
 
             Log::info('PayPal Amount Conversion', [
@@ -1045,15 +1098,15 @@ class OrderController extends Controller
             ]);
 
             $returnUrl = route('paypal.execute');
-            $cancelUrl = route('checkout');
+            $cancelUrl = route('paypal.cancel');
 
-            // 3. Create PayPal order with the converted amount in the selected currency
-            $paypalOrder = $paypalService->createOrder($convertedAmount, $selectedCurrency, $returnUrl, $cancelUrl);
+            $paypalOrder = (new PayPalService())->createOrder($convertedAmount, $selectedCurrency, $returnUrl, $cancelUrl);
 
             // Store checkout data in session for capture verification
             $cartItemsArray = $cartItems->map(function($item) {
                 return [
                     'product_id' => $item->product_id,
+                    'product_varient_id' => $item->product_varient_id,
                     'product_name' => $item->product_name,
                     'product_image' => $item->product_image,
                     'price' => $item->price,
@@ -1076,6 +1129,7 @@ class OrderController extends Controller
                     'address_id' => $request->address_id,
                     'printing_method' => $request->printing_method,
                     'paypal_order_id' => $paypalOrder['id'],
+                    'order_notes' => $request->order_notes,
                 ]
             ]);
 
@@ -1086,7 +1140,9 @@ class OrderController extends Controller
                 'success' => true,
                 'order_id' => $paypalOrder['id'],
                 'approval_url' => $approvalUrl,
-                'amount' => $totalAmount
+                'amount' => $totalAmount,
+                'paypal_amount' => $convertedAmount,
+                'paypal_currency' => $selectedCurrency,
             ]);
 
         } catch (\Exception $e) {
@@ -1096,6 +1152,35 @@ class OrderController extends Controller
                 'message' => 'Failed to create PayPal payment: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    private function cartReview($items): string
+    {
+        return hash('sha256', json_encode($items->sortBy('id')->map(fn ($item) => [
+            $item->id,
+            $item->product_quantity,
+            $item->price,
+            $item->product_size,
+            $item->product_color,
+            $item->design_id,
+        ])->values(), JSON_THROW_ON_ERROR));
+    }
+
+    private function paypalQuote(float $totalAmount): array
+    {
+        $currency = session('currency', 'INR');
+        $paypalCurrencies = ['AUD', 'CAD', 'CNY', 'EUR', 'GBP', 'JPY', 'SGD', 'USD'];
+        if (!in_array($currency, $paypalCurrencies, true)) {
+            $currency = 'USD';
+        }
+
+        $rate = app(CurrencyService::class)->getRate('INR', $currency);
+        $amount = round($totalAmount * $rate, 2);
+        if (!is_finite($amount) || $amount <= 0) {
+            throw new \RuntimeException('PayPal conversion amount is unavailable.');
+        }
+
+        return ['currency' => $currency, 'amount' => number_format($amount, 2, '.', ''), 'rate' => $rate];
     }
 
     /**
@@ -1131,48 +1216,63 @@ class OrderController extends Controller
     public function uploadPaymentProof(Request $request)
     {
         $request->validate([
-            'order_id' => 'required',
+            'order_id' => 'required|string',
             'payment_proof' => 'required|image|mimes:jpeg,png,jpg,gif,webp|max:5120', // Max 5MB
         ]);
 
+        $image = $request->file('payment_proof');
+        $filename = Str::uuid().'.'.$image->extension();
+        $disk = Storage::disk('payment-proofs');
+
         try {
-            $order = ProductOrder::where('order_id', $request->order_id)->first();
-            if (!$order) {
-                return response()->json(['success' => false, 'message' => 'Order not found.'], 404);
-            }
+            $previous = DB::transaction(function () use ($request, $image, $filename, $disk) {
+                $order = ProductOrder::where('order_id', $request->order_id)
+                    ->where('user_id', $request->user()->user_id)
+                    ->where('payment_method', 'mp')->lockForUpdate()->firstOrFail();
 
-            if ($request->hasFile('payment_proof')) {
-                $image = $request->file('payment_proof');
-                $filename = 'proof_' . $order->order_id . '_' . time() . '.' . $image->getClientOriginalExtension();
-                
-                // Ensure directory exists in the dashboard project
-                $path = env('UPLOAD_PATH') . DIRECTORY_SEPARATOR . 'proof';
-                if (!file_exists($path)) {
-                    mkdir($path, 0777, true);
+                abort_unless((int) $order->delivery_status === 0 && (int) $order->payment_status !== 1 && !$order->is_cancelled,
+                    409, 'This order no longer accepts payment proof.');
+
+                if (!$disk->putFileAs('', $image, $filename)) {
+                    throw new \RuntimeException('Could not store payment proof');
                 }
 
-                $image->move($path, $filename);
-
-                // Delete old proof if exists
-                if ($order->payment_proof && file_exists($path . '/' . $order->payment_proof)) {
-                    @unlink($path . '/' . $order->payment_proof);
-                }
-
+                $previous = $order->payment_proof;
                 $order->update(['payment_proof' => $filename]);
+                return $previous;
+            });
+        } catch (\Throwable $exception) {
+            $disk->delete($filename);
+            throw $exception;
+        }
 
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Payment proof uploaded successfully!',
-                    'proof_url' => rtrim(env('MAIN_URL'), '/') . '/uploads/proof/' . $filename
+        if ($previous && preg_match('/\A[\w-]+\.(?:jpe?g|png|gif|webp)\z/i', $previous)) {
+            $disk->delete($previous);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $previous ? 'Payment proof replaced successfully!' : 'Payment proof uploaded successfully!',
+            'proof_url' => route('order.payment_proof', ['orderId' => $request->order_id]),
+        ]);
+    }
+
+    public function paymentProof(Request $request, string $orderId)
+    {
+        $filename = ProductOrder::where('order_id', $orderId)->where('user_id', $request->user()->user_id)->value('payment_proof');
+        abort_unless($filename && preg_match('/\A[\w-]+\.(?:jpe?g|png|gif|webp)\z/i', $filename), 404);
+
+        foreach (['payment-proofs', 'legacy-payment-proofs'] as $name) {
+            $disk = Storage::disk($name);
+            if ($disk->exists($filename)) {
+                return $disk->response($filename, null, [
+                    'Cache-Control' => 'private, no-store',
+                    'X-Content-Type-Options' => 'nosniff',
                 ]);
             }
-
-            return response()->json(['success' => false, 'message' => 'No file uploaded.'], 400);
-
-        } catch (\Exception $e) {
-            Log::error('Proof Upload Error', ['error' => $e->getMessage()]);
-        return response()->json(['success' => false, 'message' => 'An error occurred during upload.'], 500);
         }
+
+        abort(404);
     }
 }
 

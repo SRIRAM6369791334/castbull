@@ -171,5 +171,5 @@
         });
     </script>
 
-    <script src="{{ URL::asset('assets/js/app/ProductPackingPage.js') }}"></script>
+    <script src="{{ URL::asset('assets/js/app/ProductPackingPage.js') }}?v=2"></script>
 @endsection

@@ -54,6 +54,16 @@ return [
             'visibility' => 'public',
         ],
 
+        'payment-proofs' => [
+            'driver' => 'local',
+            'root' => env('PAYMENT_PROOF_PATH', storage_path('app/private/payment-proofs')),
+        ],
+
+        'legacy-payment-proofs' => [
+            'driver' => 'local',
+            'root' => env('LEGACY_PAYMENT_PROOF_PATH', rtrim(env('UPLOAD_PATH', public_path('uploads')), '/\\').'/proof'),
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cart;
+use App\Models\Product;
+use App\Services\ShopInventory;
 use App\Models\Sample;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,7 +19,7 @@ class CartController extends Controller
         $user = Auth::user();
         $sessionId = session()->getId();
 
-        $query = Cart::with('design');
+        $query = Cart::with(['design', 'sample']);
 
         if ($user) {
             $query->where('user_id', $user->user_id);
@@ -26,7 +28,8 @@ class CartController extends Controller
         }
 
         $cartItems = $query->get();
-        return view('pages.cart', compact('cartItems'));
+        $hasUnavailableSample = $cartItems->contains(fn (Cart $item) => $item->hasUnavailableSample());
+        return view('pages.cart', compact('cartItems', 'hasUnavailableSample'));
     }
 
     /**
@@ -43,8 +46,9 @@ class CartController extends Controller
 
         $request->validate([
             'id'        => 'nullable|integer',          // not required for custom type
-            'type'      => 'required|string|in:sample,own,custom',
+            'type'      => 'required|string|in:sample,own,custom,product',
             'quantity'  => 'nullable|integer|min:1',
+            'product_varient_id' => 'nullable|integer|min:1',
             'size'      => 'nullable|string',
             'color'     => 'nullable|string',
             'design_id' => 'nullable|integer|exists:customproduct_designs,id',
@@ -58,6 +62,7 @@ class CartController extends Controller
         $type = $request->type;
         $quantity = $request->quantity ?? 1;
 
+        $variant = null;
         if ($type === 'custom') {
             if ($request->design_id) {
                 // Custom design product from Studio
@@ -107,10 +112,22 @@ class CartController extends Controller
                 
                 $extraPrice = $request->input('customization_price', 0);
                 $price = $customProduct->base_price + $extraPrice;
-            } 
+            }
+
+            if (!\App\Models\Customproduct::active()->whereKey($customProduct->id)->exists()
+                || !$customProduct->hasAvailableColor($request->color, $design->product_color_id ?? null)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'product_color' => 'This product colour is no longer available. Choose a current colour.',
+                ]);
+            }
             
         } elseif ($type === 'sample') {
             $product = \App\Models\Sample::findOrFail($productId);
+            if (!$product->is_active || !$product->hasSizes($request->size)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'size' => 'This sample or size is no longer available. Choose an available size.',
+                ]);
+            }
             $productName = $product->title;
             $productImage = $product->image;
             $price = $product->price;
@@ -120,29 +137,15 @@ class CartController extends Controller
             $productImage = $product->image;
             $price = $product->price;
         } else {
-            $product = \App\Models\Product::findOrFail($productId);
+            $product = Product::findOrFail($productId);
+            $inventory = app(ShopInventory::class);
+            $variant = $inventory->variant($product, $request->product_varient_id);
+            if ($variant) {
+                $request->merge(['size' => $variant->size_value, 'color' => $variant->color_value]);
+            }
             $productName = $product->product_name;
             $productImage = $product->product_image;
-            $price = $product->product_mrp_price;
-        }
-
-        // Validate stock availability
-        $availableStock = null;
-        if ($type === 'sample') {
-            $availableStock = $product->stocks;
-        } elseif ($type === 'own') {
-            $availableStock = $product->stocks;
-        } elseif ($type === 'custom') {
-            $availableStock = null; // custom is made to order
-        } else {
-            $availableStock = $product->product_quantity;
-        }
-
-        if ($availableStock !== null && $availableStock < $quantity) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Insufficient stock. Only ' . $availableStock . ' items available.'
-            ], 422);
+            $price = $variant?->offer_price ?? $product->product_mrp_price;
         }
 
         // Check if item already exists in cart for this user/session
@@ -163,7 +166,15 @@ class CartController extends Controller
             $cartItem->where('design_id', $request->design_id);
         }
 
+        if ($type === 'product') {
+            $cartItem->where('product_varient_id', $variant?->id);
+        }
+
         $cartItem = $cartItem->first();
+
+        if ($type === 'product') {
+            $inventory->requireAvailable($quantity + ($cartItem?->product_quantity ?? 0), $inventory->available($product, $variant), $productName);
+        }
 
         // App Settings Validation
         $appSetting = get_app_setting($type);
@@ -185,6 +196,7 @@ class CartController extends Controller
                 'session_id' => $userId ? null : $sessionId,
                 'product_id' => $productId,
                 'product_type' => $type,
+                'product_varient_id' => $variant?->id,
                 'product_name' => $productName,
                 'product_image' => $productImage,
                 'price' => $price,
@@ -268,29 +280,16 @@ class CartController extends Controller
 
         $cartItem = $cartItem->firstOrFail();
 
-        // Validate stock
-        $type = $cartItem->product_type;
-        $product = null;
-        $availableStock = null;
-        
-        if ($type === 'sample') {
-            $product = \App\Models\Sample::find($cartItem->product_id);
-            $availableStock = $product ? $product->stocks : null;
-        } elseif ($type === 'own') {
-            $product = \App\Models\Design::find($cartItem->product_id);
-            $availableStock = $product ? $product->stocks : null;
-        } elseif ($type === 'custom') {
-            $availableStock = null; // custom is made to order
-        } else {
-            $product = \App\Models\Product::find($cartItem->product_id);
-            $availableStock = $product ? $product->product_quantity : null;
+        if ($cartItem->hasUnavailableSample()) {
+            return response()->json(['success' => false, 'message' => 'This sample or size is no longer available. Remove it and choose a current selection.'], 422);
         }
 
-        if ($availableStock !== null && $availableStock < $request->quantity) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Insufficient stock. Only ' . $availableStock . ' items available.'
-            ], 422);
+        $type = $cartItem->product_type;
+        if ($type === 'product') {
+            $product = Product::findOrFail($cartItem->product_id);
+            $inventory = app(ShopInventory::class);
+            $variant = $inventory->variant($product, $cartItem->product_varient_id);
+            $inventory->requireAvailable($request->quantity, $inventory->available($product, $variant), $product->product_name);
         }
 
         // App Settings Validation

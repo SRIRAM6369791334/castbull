@@ -21,6 +21,18 @@ use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
 {
+    public function addresses(User $customer)
+    {
+        $addresses = $customer->user_id ? UserAddress::where('user_id', $customer->user_id)->orderBy('id')->get([
+            'id', 'address_username', 'address_line_one', 'address_line_two', 'city', 'state', 'country', 'pincode',
+        ]) : collect();
+
+        return response()->json([
+            'default_address_id' => $customer->user_default_address_id,
+            'addresses' => $addresses,
+        ]);
+    }
+
     /**
      * Display a listing of the resource.
      */

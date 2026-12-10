@@ -11,6 +11,13 @@ class BankDetails extends Model
 
     protected $table = 'bank_details';
 
+    public function getDescriptionAttribute(?string $value): ?string
+    {
+        $text = html_entity_decode(strip_tags($value ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return preg_match('/[^\s\p{Z}]/u', $text) || preg_match('/<img\b/i', $value ?? '') ? $value : null;
+    }
+
     protected $fillable = [
         'account_holder_name',
         'bank_name',

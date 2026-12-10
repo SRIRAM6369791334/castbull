@@ -106,8 +106,8 @@ editValidator1
         },
         {
             rule: "maxLength",
-            value: 25,
-            errorMessage: "*Maximum 25 characters allowed",
+            value: 255,
+            errorMessage: "*Maximum 255 characters allowed",
         }
     ])
     .addField("#edit_webImage_subtitle", [
@@ -212,8 +212,8 @@ addValidator1
         },
         {
             rule: "maxLength",
-            value: 25,
-            errorMessage: "*Maximum 25 characters allowed",
+            value: 255,
+            errorMessage: "*Maximum 255 characters allowed",
         }
     ])
     .addField("#add_webImage_subtitle", [
@@ -301,8 +301,8 @@ addValidator
         },
         {
             rule: "maxLength",
-            value: 25,
-            errorMessage: "*Maximum 25 characters allowed",
+            value: 255,
+            errorMessage: "*Maximum 255 characters allowed",
         }
     ])
     .addField("#add_bannerImages_subtitle", [
@@ -366,8 +366,8 @@ editValidator
         },
         {
             rule: "maxLength",
-            value: 25,
-            errorMessage: "*Maximum 25 characters allowed",
+            value: 255,
+            errorMessage: "*Maximum 255 characters allowed",
         }
     ])
     .addField("#edit_bannerImages_subtitle", [
@@ -442,7 +442,7 @@ const gridNew = new gridjs.Grid({
             gridjs.html(
                 `
                 <div class="text-center sortable-row" data-id="${bannerImages.id}">
-                <img class="bannerImage_image_el gridImage" src="images/${bannerImages.banner_image}"  alt ="categgory_image${index}"/>
+                <img class="bannerImage_image_el gridImage" src="${bannerImages.image_url}" alt="${bannerImages.image_available ? 'Banner' : 'Original banner image unavailable'}">
             </div>
 
             `
@@ -491,7 +491,7 @@ function gridjsReRender(bannerImages) {
                     gridjs.html(
                         `
                         <div class="text-center sortable-row" data-id="${bannerImages.id}">
-                        <img class="bannerImage_image_el gridImage" src="images/${bannerImages.banner_image}"  alt ="categgory_image${index}"/>
+                        <img class="bannerImage_image_el gridImage" src="${bannerImages.image_url}" alt="${bannerImages.image_available ? 'Banner' : 'Original banner image unavailable'}">
                     </div>
 
                     `
@@ -535,7 +535,7 @@ const gridNew1 = new gridjs.Grid({
             gridjs.html(
                 `
                 <div class="text-center sortable-row" data-id="${webbannerImages.id}">
-                <img class="bannerImage_image_el gridImage" src="images/${webbannerImages.banner_image}"  alt ="categgory_image${index}"/>
+                <img class="bannerImage_image_el gridImage" src="${webbannerImages.image_url}" alt="${webbannerImages.image_available ? 'Banner' : 'Original banner image unavailable'}"/>
             </div>
 
             `
@@ -584,7 +584,7 @@ function gridjsReRender1(webbannerImages) {
                     gridjs.html(
                         `
                         <div class="text-center sortable-row" data-id="${webbannerImages.id}">
-                        <img class="bannerImage_image_el gridImage" src="images/${webbannerImages.banner_image}"  alt ="categgory_image${index}"/>
+                        <img class="bannerImage_image_el gridImage" src="${webbannerImages.image_url}" alt="${webbannerImages.image_available ? 'Banner' : 'Original banner image unavailable'}"/>
                     </div>
 
                     `
@@ -612,6 +612,7 @@ function addWebImagesFormSubmit(e) {
     const formdata = new FormData(e.target);
     $.ajax({
         url: "bannerwebImages",
+        headers: {"X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content},
         method: "POST",
         dataType: "json",
         data: formdata,
@@ -717,6 +718,7 @@ function editWebImagesFormSubmit(e) {
     const formdata = new FormData(e.target);
     $.ajax({
         url: "updatewebBannerImages/" + $("#edit_webImages_id").val(),
+        headers: {"X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content},
         method: "POST",
         dataType: "json",
         data: formdata,
@@ -812,6 +814,7 @@ $(function () {
                 $.ajax({
                     url: "destroyBannerImages/" + id,
                     method: "post",
+                    headers: {"X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content},
                     dataType: "json",
                     success: function (response) {
                         const updatedBannerImages = response.bannerImages;
@@ -857,6 +860,7 @@ $(function () {
             if (result.isConfirmed) {
                 $.ajax({
                     url: "/destroywebBannerImages/" + id,
+                    headers: {"X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content},
                     method: "post",
                     dataType: "json",
                     success: function (response) {

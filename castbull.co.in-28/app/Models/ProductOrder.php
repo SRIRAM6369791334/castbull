@@ -11,6 +11,7 @@ class ProductOrder extends Model
         'user_id',
         'total_amount',
         'grand_total_amount',
+        'order_notes',
         'payment_method',
         'payment_status',
         'delivery_status',
@@ -57,26 +58,57 @@ class ProductOrder extends Model
         return $this->hasOne(ProductOrderUserAddress::class, 'order_id', 'order_id');
     }
 
+    public function receiptCurrency(): string
+    {
+        return $this->converted_amount !== null && $this->selected_currency
+            ? $this->selected_currency
+            : ($this->base_currency ?: 'INR');
+    }
+
+    public function receiptAmount(): float
+    {
+        return (float) ($this->converted_amount ?? $this->base_amount ?? $this->grand_total_amount);
+    }
+
+    public function receiptRate(): float
+    {
+        return $this->converted_amount !== null ? (float) ($this->exchange_rate ?: 1) : 1.0;
+    }
+
+    public function receiptSymbol(): string
+    {
+        $currency = $this->receiptCurrency();
+        return app(\App\Services\CurrencyService::class)->getSupportedCurrencies()[$currency]['symbol'] ?? $currency.' ';
+    }
+
     public function getDeliveryStatusTextAttribute()
     {
+        if ((int) $this->is_cancelled === 1) {
+            return 'Cancelled';
+        }
         return match($this->delivery_status) {
             0 => 'Pending',
             1 => 'Packed',
             2 => 'Dispatched',
             3 => 'Out for delivery',
             4 => 'Delivered',
+            5 => 'Cancelled',
             default => 'pending',
         };
     }
 
     public function getStatusColorAttribute()
     {
+        if ((int) $this->is_cancelled === 1) {
+            return 'danger';
+        }
          return match($this->delivery_status) {
             0 => 'warning', // Pending
             1 => 'info',    // Processing
             2 => 'primary', // Shipped
             3 => 'success', // Delivered
-            4 => 'danger',  // Cancelled
+            4 => 'success', // Delivered
+            5 => 'danger',
             default => 'secondary',
         };
     }
@@ -84,11 +116,10 @@ class ProductOrder extends Model
     public function getPaymentStatusTextAttribute()
     {
         return match($this->payment_status) {
-            0 => 'paid',
             1 => 'paid',
             2 => 'COD',
             3 => 'Bank Transfer Pending',
-            default => 'paid',
+            default => 'Not paid',
         };
     }
 

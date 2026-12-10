@@ -38,6 +38,7 @@
           <p class="text-muted mb-5 reveal-up" style="font-size: 1.1rem; line-height: 1.8; color: #4a5568 !important; --delay: 2;">{{ gt("We're here to assist you in every way possible. If you have questions, concerns, or feedback, don't hesitate to get in touch with our dedicated team. We strive to provide you with the best service possible.") }}</p>
           @php
   $contactSettings = $contactSettings ?? \App\Models\ContactSetting::first();
+  $contactLinks = \App\Models\ContactSetting::publicDetails($contactSettings);
 @endphp
           <div class="cs_iconbox bento-card bg-white p-4 rounded-4 shadow-sm reveal-up transition-all mb-4 d-flex align-items-center gap-4" style="--delay: 3;">
             <div class="icon-wrapper flex-shrink-0 d-flex align-items-center justify-content-center rounded-circle" style="width: 56px; height: 56px; background: rgba(42, 72, 223, 0.1); color: #2A48DF;">
@@ -68,7 +69,7 @@
             </div>
             <div class="cs_iconbox_info">
               <h4 class="fw-bold mb-1" style="font-size: 1.2rem; color: #2d3748;">{{ gt('Email address') }}</h4>
-              <p class="text-muted mb-0" style="line-height: 1.5;">{{ $contactSettings->email_address ?? 'contact@saaluvesa.com' }}</p>
+              <p class="text-muted mb-0" style="line-height: 1.5;"><a href="mailto:{{ $contactLinks['email'] }}">{{ $contactLinks['email'] }}</a></p>
             </div>
           </div>
 
@@ -80,7 +81,7 @@
             </div>
             <div class="cs_iconbox_info">
               <h4 class="fw-bold mb-1" style="font-size: 1.2rem; color: #2d3748;">{{ gt('Live support') }}</h4>
-              <p class="text-muted mb-0" style="line-height: 1.5;">{{ $contactSettings->phone_number ?? '+91 94884 10884' }}</p>
+              <p class="text-muted mb-0" style="line-height: 1.5;"><a href="tel:+{{ $contactLinks['whatsapp'] }}">{{ $contactLinks['phone'] }}</a></p>
             </div>
           </div>
         </div>

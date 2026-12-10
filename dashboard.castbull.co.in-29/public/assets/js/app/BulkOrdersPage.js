@@ -1,6 +1,12 @@
 let grid;
 let currentData = [];
 
+function escapeText(value) {
+    const element = document.createElement('div');
+    element.textContent = value ?? '';
+    return element.innerHTML;
+}
+
 function renderGrid(data) {
     const gridContainer = document.getElementById("bulk-orders-grid");
     if (!gridContainer) return;
@@ -30,6 +36,7 @@ function renderGrid(data) {
         search: true,
         data: data.map((order) => {
             const displayOrderId = order.order_id || `B-${order.id}`;
+            const artworkUrl = order.custom_image_url || order.catalogue_image_url;
 
             const customerInfo = gridjs.html(`
                 <div class="text-start">
@@ -41,10 +48,10 @@ function renderGrid(data) {
 
             const orderDetails = gridjs.html(`
                 <div class="text-start d-flex align-items-center gap-2">
-                    ${order.custom_image_url ? `
-                        <div class="cursor-pointer" onclick="viewImage('${order.custom_image_url}')" title="Click to view">
-                            <img src="${order.custom_image_url}" alt="Design" style="width: 45px; height: 45px; object-fit: cover; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                        </div>
+                    ${artworkUrl ? `
+                        <button type="button" class="btn p-0" onclick="showArtwork(${order.id})" aria-label="View artwork">
+                            <img src="${encodeURI(artworkUrl).replaceAll('"', '%22')}" alt="Design" style="width: 45px; height: 45px; object-fit: cover; border-radius: 6px;">
+                        </button>
                     ` : `
                         <div class="bg-light d-flex align-items-center justify-content-center" style="width: 45px; height: 45px; border-radius: 6px; border: 1px dashed #ccc; display:none !important;">
                             <i class="bx bx-image text-muted font-size-20"></i>
@@ -52,7 +59,9 @@ function renderGrid(data) {
                     `}
                     <div>
                         <strong>Qty:</strong> ${order.quantity}<br>
-                        <small class="text-muted">Type: ${order.product_type.replace('_', ' ')}</small>
+                        <small class="text-muted">Type: ${escapeText(order.product_type?.replaceAll('_', ' '))}</small>
+                        ${order.catalogue_title ? `<div>${escapeText(order.catalogue_title)}</div>` : ''}
+                        ${order.custom_image && !order.custom_image_url ? '<div class="text-muted">Attachment unavailable</div>' : ''}
                     </div>
                 </div>
             `);
@@ -60,7 +69,8 @@ function renderGrid(data) {
             const notesHtml = gridjs.html(`
                 <div class="text-start">
                     <div><strong>User:</strong> ${order.notes ? order.notes.substring(0, 30) + (order.notes.length > 30 ? '...' : '') : '<span class="text-muted">None</span>'}</div>
-                    ${order.admin_notes ? `<div class="mt-1"><strong class="text-danger">Admin:</strong> <span title="${order.admin_notes}">${order.admin_notes.substring(0, 25)}...</span></div>` : ''}
+                    ${order.admin_notes ? `<div class="mt-1"><strong>Feedback:</strong> ${escapeText(order.admin_notes.substring(0, 30))}</div>` : ''}
+                    ${order.internal_notes ? `<div class="mt-1"><strong>Internal:</strong> ${escapeText(order.internal_notes.substring(0, 30))}</div>` : ''}
                 </div>
             `);
 
@@ -74,6 +84,9 @@ function renderGrid(data) {
                 <div class="d-flex gap-2 justify-content-center">
                     <button class="btn btn-warning btn-sm waves-effect waves-light" title="Edit Pricing & Details" onclick="showEditModal(${order.id}, '${order.final_size || ''}', '${order.final_color || ''}', '${order.final_qty || ''}', '${order.final_rate || ''}')">
                         <i class="bx bx-edit"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="showNotesModal(${order.id})" aria-label="Edit internal notes">
+                        <i class="bx bx-note"></i>
                     </button>
                     <a href="viewProductdetail/${displayOrderId}" target="_blank">
                         <button type="button" class="btn btn-info btn-sm waves-effect waves-light" title="View Details">
@@ -114,7 +127,9 @@ function renderGrid(data) {
     }).render(gridContainer);
 }
 
-function viewImage(url) {
+function showArtwork(id) {
+    const order = currentData.find(row => Number(row.id) === Number(id));
+    const url = order.custom_image_url || order.catalogue_image_url;
     document.getElementById('preview_image').src = url;
     document.getElementById('download_link').href = url;
     new bootstrap.Modal(document.getElementById('imageModal')).show();
@@ -168,6 +183,47 @@ document.getElementById('editDetailsForm').addEventListener('submit', function (
             Swal.fire('Error!', msg, 'error');
         }
     });
+});
+
+const notesForm = document.getElementById('bulkNotesForm');
+const notesModal = document.getElementById('bulkNotesModal');
+const notesFeedback = notesForm.querySelector('[role="alert"]');
+
+function showNotesModal(id) {
+    const order = currentData.find(row => Number(row.id) === Number(id));
+    notesForm.dataset.order = id;
+    notesForm.elements.internal_notes.value = order.internal_notes ?? '';
+    notesFeedback.textContent = '';
+    bootstrap.Modal.getOrCreateInstance(notesModal).show();
+}
+
+notesForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = notesForm.querySelector('[type="submit"]');
+    submit.disabled = true;
+    notesFeedback.textContent = '';
+    try {
+        const response = await fetch(`/bulk-orders/${encodeURIComponent(notesForm.dataset.order)}/notes`, {
+            method: 'PATCH',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+            },
+            body: JSON.stringify({ internal_notes: notesForm.elements.internal_notes.value })
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.errors?.internal_notes?.[0] || 'Unable to save notes.');
+        }
+        currentData = data.bulkOrders;
+        applyFilter(document.querySelector('.filter-btn.active')?.dataset.status || 'all');
+        bootstrap.Modal.getInstance(notesModal).hide();
+    } catch (error) {
+        notesFeedback.textContent = error.message;
+    } finally {
+        submit.disabled = false;
+    }
 });
 
 function approveOrder(id) {

@@ -549,7 +549,10 @@
                         'AED' => 'د.إ', 'SAR' => 'ر.س', 'CAD' => 'C$', 'AUD' => 'A$',
                         'SGD' => 'S$', 'JPY' => '¥', 'CNY' => '¥',
                     ];
-                    $selectedCurr = $order->selected_currency ?? 'INR';
+                    $baseCurrency = $order->base_currency ?? 'INR';
+                    $selectedCurr = $order->converted_amount !== null && $order->selected_currency
+                        ? $order->selected_currency : $baseCurrency;
+                    $rate = $selectedCurr === $baseCurrency ? 1 : (float) ($order->exchange_rate ?: 1);
                     $currencySymbol = $currencySymbols[$selectedCurr] ?? '₹';
 
                     $grandTotal = 0;
@@ -561,14 +564,19 @@
                         $discount = $p->productOrder->discount_amount ?? 0;
                         $shipping = $p->shipping ?? 0;
                     }
-                    $finalAmount = max(0, $grandTotal - $discount + $shipping);
+                    $grandTotal = round($grandTotal * $rate, 2);
+                    $discount = round($discount * $rate, 2);
+                    $shipping = round($shipping * $rate, 2);
+                    $finalAmount = (float) ($order->converted_amount ?? $order->base_amount ?? max(0, $grandTotal - $discount + $shipping));
+                    $wholeAmount = (int) floor($finalAmount);
+                    $fraction = (int) round(($finalAmount - $wholeAmount) * 100);
                     $paymentStatus = $products[0]->productOrder->payment_status ?? null;
                 @endphp
 
                 <!-- Company Header & Invoice Stamp Title -->
                 <div class="invoice-header-row">
                     <div class="seller-brand">
-                        <img src="{{ asset('assets/images/saaluvesa-seal.png') }}" alt="Saaluvesa Logo">
+                        <img src="{{ asset('assets/images/Saaluvesa_log_trans.png') }}" alt="Castbull logo">
                         <div class="seller-name">Saaluvesa Enterprises Private Limited</div>
                         <div class="seller-details">
                             Dr.No.18/76, Thiru.Ve.Ka. St, Punjai Puliampatti,<br>
@@ -716,13 +724,21 @@
                                     @endif
                                 </td>
                                 <td class="text-center mono" style="font-weight: 700;">{{ $product->quantity }}</td>
-                                <td class="text-right mono">{{ $currencySymbol }}{{ number_format($product->product_rate ?? 0, 2) }}</td>
-                                <td class="text-right mono" style="font-weight: 700; color: var(--primary);">{{ $currencySymbol }}{{ number_format($sub, 2) }}</td>
+                                <td class="text-right mono">{{ $currencySymbol }}{{ number_format(($product->product_rate ?? 0) * $rate, 2) }}</td>
+                                <td class="text-right mono" style="font-weight: 700; color: var(--primary);">{{ $currencySymbol }}{{ number_format($sub * $rate, 2) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
 
+                @if(filled($order->order_notes ?? null))
+                    <p style="overflow-wrap: anywhere;"><strong>Delivery instructions</strong> {!! nl2br(e($order->order_notes)) !!}</p>
+                @endif
+                @if(filled($order->payment_proof ?? null))
+                    <p class="no-print">
+                        <a href="{{ route('admin.orders.payment-proof', $order->order_id) }}" target="_blank" rel="noopener">View payment proof</a>
+                    </p>
+                @endif
                 <!-- Calculation Grid & Amount in Words -->
                 <div class="calculation-grid">
                     <div>
@@ -730,7 +746,7 @@
                         <div class="amount-words-box">
                             <div class="amount-words-title">Amount Chargeable (in words):</div>
                             <div class="amount-words-text">
-                                {{ $selectedCurr }} {{ numberToWords($finalAmount) }} Only
+                                {{ $selectedCurr }} {{ numberToWords($wholeAmount) }}{{ $fraction ? ' and ' . str_pad($fraction, 2, '0', STR_PAD_LEFT) . '/100' : '' }} Only
                             </div>
                         </div>
 
@@ -780,7 +796,7 @@
 
                     <div class="seal-signature-box">
                         <img src="{{ asset('assets/images/saaluvesa-seal.png') }}" alt="Saaluvesa Enterprises Private Limited Seal">
-                        <div class="seal-signature-title">For Saaluvesa Enterprises Private Limited</div>
+                        <div class="seal-signature-title">For Saaluvesa Enterprises Pvt Ltd</div>
                     </div>
                 </div>
 

@@ -41,37 +41,38 @@
                 </div>
               </div>
               <span>(5)</span>
-              <span>{{ gt('Stock') }}: <span class="cs_accent_color">{{ $product->product_quantity }} {{ gt('in stock') }}</span></span>
+              <span>{{ gt('Stock') }}: <span class="cs_accent_color">{{ $availableStock }} {{ gt('in stock') }}</span></span>
             </div>
             <h4 class="cs_single_product_price cs_fs_21 cs_primary_color cs_semibold">{{ gt('Price') }}: {{ format_currency($product->product_mrp_price) }}</h4>
             <hr>
             <div class="cs_single_product_details_text">
               <p class="mb-0">{{ $product->product_description }}</p>
             </div>
+            @if($variants->isEmpty())
             <div class="cs_single_product_size">
               <h4 class="cs_fs_16 cs_medium">{{ gt('Size') }}</h4>
               <ul class="cs_size_filter_list cs_mp0">
                 <li>
                   <label class="premium-checkbox-group">
-                    <input type="radio" name="size" value="S" class="premium-control-input">
+                    <input type="radio" name="size" form="shop-product-form" value="S" class="premium-control-input">
                     <span>S</span>
                   </label>
                 </li>
                 <li>
                   <label class="premium-checkbox-group">
-                    <input type="radio" name="size" value="M" checked class="premium-control-input">
+                    <input type="radio" name="size" form="shop-product-form" value="M" checked class="premium-control-input">
                     <span>M</span>
                   </label>
                 </li>
                 <li>
                   <label class="premium-checkbox-group">
-                    <input type="radio" name="size" value="L" class="premium-control-input">
+                    <input type="radio" name="size" form="shop-product-form" value="L" class="premium-control-input">
                     <span>L</span>
                   </label>
                 </li>
                 <li>
                   <label class="premium-checkbox-group">
-                    <input type="radio" name="size" value="XL" class="premium-control-input">
+                    <input type="radio" name="size" form="shop-product-form" value="XL" class="premium-control-input">
                     <span>XL</span>
                   </label>
                 </li>
@@ -82,49 +83,71 @@
               <ul class="cs_color_filter_list cs_type_1 cs_mp0">
                 <li>
                   <label class="premium-checkbox-group">
-                    <input type="radio" name="color" value="Red" class="premium-control-input">
+                    <input type="radio" name="color" form="shop-product-form" value="Red" class="premium-control-input">
                     <span class="cs_color_filter_circle cs_accent_bg"></span>
                     <span class="cs_color_text">{{ gt('Red') }}</span>
                   </label>
                 </li>
                 <li>
                   <label class="premium-checkbox-group">
-                    <input type="radio" name="color" value="Gray" class="premium-control-input">
+                    <input type="radio" name="color" form="shop-product-form" value="Gray" class="premium-control-input">
                     <span class="cs_color_filter_circle cs_secondary_bg"></span>
                     <span class="cs_color_text">{{ gt('Gray') }}</span>
                   </label>
                 </li>
                 <li>
                   <label class="premium-checkbox-group">
-                    <input type="radio" name="color" value="Black" checked class="premium-control-input">
+                    <input type="radio" name="color" form="shop-product-form" value="Black" checked class="premium-control-input">
                     <span class="cs_color_filter_circle cs_primary_bg"></span>
                     <span class="cs_color_text">{{ gt('Black') }}</span>
                   </label>
                 </li>
                 <li>
                   <label class="premium-checkbox-group">
-                    <input type="radio" name="color" value="White" class="premium-control-input">
+                    <input type="radio" name="color" form="shop-product-form" value="White" class="premium-control-input">
                     <span class="cs_color_filter_circle cs_white_bg"></span>
                     <span class="cs_color_text">{{ gt('White') }}</span>
                   </label>
                 </li>
               </ul>
             </div>
-            <form action="{{ route('cart.add') }}" method="POST">
+            @endif
+            <form id="shop-product-form" action="{{ route('cart.add') }}" method="POST">
               @csrf
               <input type="hidden" name="id" value="{{ $product->id }}">
-              <input type="hidden" name="type" value="own">
+              <input type="hidden" name="type" value="product">
+              @if($variants->isNotEmpty())
+                <div class="mb-3">
+                  <label for="shop-variant" class="form-label">{{ gt('Variant') }}</label>
+                  <select id="shop-variant" name="product_varient_id" class="form-select" required>
+                    <option value="">{{ gt('Choose options') }}</option>
+                    @foreach($variants as $variant)
+                      <option value="{{ $variant->id }}">
+                        {{ implode(' / ', array_filter([$variant->size_value, $variant->color_value])) ?: $variant->varient_name }}
+                        — {{ format_currency($variant->offer_price ?? $product->product_mrp_price) }}
+                      </option>
+                    @endforeach
+                  </select>
+                </div>
+              @endif
               <div class="cs_action_btns">
                 <div class="cs_quantity">
                   <button type="button" class="cs_quantity_btn cs_increment"><i class="fa-solid fa-angle-up"></i></button>
                   <input type="text" name="quantity" class="cs_quantity_input bg-transparent border-0 text-center" value="1" style="width: 40px" readonly>
                   <button type="button" class="cs_quantity_btn cs_decrement"><i class="fa-solid fa-angle-down"></i></button>
                 </div>
-                <button type="submit" class="cs_btn cs_style_1 cs_fs_16 cs_medium border-0 cs_cart_btn">{{ gt('Add to Cart') }}</button>
+                <button type="submit" class="cs_btn cs_style_1 cs_fs_16 cs_medium border-0 cs_cart_btn" @disabled($availableStock === 0)>{{ gt('Add to Cart') }}</button>
                 <a href="{{ url('customize-products') }}" class="cs_btn cs_style_1 cs_fs_16 cs_medium">{{ gt('Place design') }}</a>
-                <button type="button" class="cs_heart_btn"><i class="fa-regular fa-heart"></i></button>
+                @auth
+                  <button type="submit" form="wishlist-product" class="cs_heart_btn" aria-label="{{ gt('Save to wishlist') }}"><i class="fa-regular fa-heart"></i></button>
+                @else
+                  <a href="{{ route('login') }}" class="cs_heart_btn" aria-label="{{ gt('Sign in to save to wishlist') }}"><i class="fa-regular fa-heart"></i></a>
+                @endauth
               </div>
             </form>
+            @auth
+              <form id="wishlist-product" method="POST" action="{{ route('wishlist.store', $product) }}">@csrf</form>
+            @endauth
             <ul class="cs_single_product_info">
               <li class="cs_fs_16 cs_normal">
                 <b class="cs_medium">{{ gt('SKU') }}: </b>{{ $product->prod_unique_name ?? 'N/A' }}
@@ -270,19 +293,23 @@
             <div class="cs_product_thumb position-relative">
               <img src="{{ asset($related->product_image) }}" alt="{{ $related->product_name }}" class="w-100">
               <div class="cs_cart_badge position-absolute">
-                <a href="wishlist" class="cs_cart_icon cs_accent_bg cs_white_color">
+                <a href="{{ route('wishlist.index') }}" class="cs_cart_icon cs_accent_bg cs_white_color" aria-label="{{ gt('My Wishlist') }}">
                   <i class="fa-regular fa-heart"></i>
                 </a>
                 <a href="{{ route('product.details', $related->id) }}" class="cs_cart_icon cs_accent_bg cs_white_color">
                   <i class="fa-regular fa-eye"></i>
                 </a>
               </div>
+              @if($productsWithVariants->contains($related->id))
+                <a href="{{ route('product.details', $related->id) }}" class="cs_cart_btn cs_accent_bg cs_fs_16 cs_white_color cs_medium position-absolute w-100 text-center border-0" style="bottom: 0">{{ gt('Choose options') }}</a>
+              @else
               <form action="{{ route('cart.add') }}" method="POST" class="d-inline">
                 @csrf
                 <input type="hidden" name="id" value="{{ $related->id }}">
-                <input type="hidden" name="type" value="own">
+                <input type="hidden" name="type" value="product">
                 <button type="submit" class="cs_cart_btn cs_accent_bg cs_fs_16 cs_white_color cs_medium position-absolute w-100 text-center border-0" style="bottom: 0">{{ gt('Add To Cart') }}</button>
               </form>
+              @endif
             </div>
             <div class="cs_product_info text-center">
               <h3 class="cs_product_title cs_fs_21 cs_medium">

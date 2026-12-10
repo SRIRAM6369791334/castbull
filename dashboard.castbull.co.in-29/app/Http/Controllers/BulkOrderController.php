@@ -3,22 +3,66 @@
 namespace App\Http\Controllers;
 
 use App\Models\BulkOrder;
+use App\Models\Design;
 use App\Mail\BulkOrderApproved;
 use App\Mail\BulkOrderRejected;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class BulkOrderController extends Controller
 {
     public function index()
     {
-        $bulkOrders = BulkOrder::with('product')->orderBy('created_at', 'desc')->get()->map(function($order) {
-            $order->custom_image_url = $order->custom_image ? asset('images/' . $order->custom_image) : null;
-            $order->requested_on = \Carbon\Carbon::parse($order->created_at)->format('d-M-Y H:i A');
+        return view('pages.bulk_orders', ['bulkOrders' => $this->listOrders()]);
+    }
+
+    public function updateNotes(Request $request, BulkOrder $order)
+    {
+        $data = $request->validate(['internal_notes' => 'present|nullable|string|max:4000']);
+        $order->internal_notes = $data['internal_notes'];
+        $order->save();
+
+        return response()->json(['bulkOrders' => $this->listOrders()]);
+    }
+
+    public function artwork(BulkOrder $order)
+    {
+        $path = $this->artworkPath($order);
+        abort_unless($path, 404);
+
+        return response()->file($path, ['X-Content-Type-Options' => 'nosniff']);
+    }
+
+    private function artworkPath(BulkOrder $order): ?string
+    {
+        if (!preg_match('~\Abulk_orders/([a-z0-9_.-]+\.(?:jpe?g|png|webp))\z~i', $order->custom_image ?? '', $parts)) {
+            return null;
+        }
+
+        $disk = Storage::disk('website-bulk-artwork');
+        if ($disk->exists($parts[1])) {
+            return $disk->path($parts[1]);
+        }
+
+        $path = public_path('images/bulk_orders/'.$parts[1]);
+        return is_file($path) ? $path : null;
+    }
+
+    private function listOrders()
+    {
+        $orders = BulkOrder::latest()->get();
+        $catalogue = Design::whereIn('id', $orders->where('product_type', 'own_design')->pluck('product_id')->filter()->unique())->get()->keyBy('id');
+
+        return $orders->map(function (BulkOrder $order) use ($catalogue) {
+            $design = $order->product_type === 'own_design' ? $catalogue->get($order->product_id) : null;
+            $order->catalogue_title = $design?->title;
+            $order->catalogue_image_url = $design?->image ? asset('images/'.$design->image) : null;
+            $order->custom_image_url = $this->artworkPath($order) ? route('bulk-orders.artwork', $order) : null;
+            $order->requested_on = $order->created_at?->format('d-m-Y H:i A');
             return $order;
         });
-        return view('pages.bulk_orders', compact('bulkOrders'));
     }
 
     public function updateStatus(Request $request)
@@ -48,16 +92,10 @@ class BulkOrderController extends Controller
                 Mail::to($bulkOrder->email)->send(new BulkOrderRejected($bulkOrder));
             }
 
-            $bulkOrders = BulkOrder::with('product')->orderBy('created_at', 'desc')->get()->map(function($order) {
-                $order->custom_image_url = $order->custom_image ? asset('images/' . $order->custom_image) : null;
-                $order->requested_on = \Carbon\Carbon::parse($order->created_at)->format('d-M-Y H:i A');
-                return $order;
-            });
-
             return response()->json([
                 'success' => true,
                 'message' => 'Status updated and email sent successfully!',
-                'bulkOrders' => $bulkOrders
+                'bulkOrders' => $this->listOrders()
             ]);
         } catch (\Exception $e) {
             Log::error('Bulk Order Status Update Error: ' . $e->getMessage());
@@ -86,16 +124,10 @@ class BulkOrderController extends Controller
             $bulkOrder->final_rate = $request->final_rate;
             $bulkOrder->save();
 
-            $bulkOrders = BulkOrder::with('product')->orderBy('created_at', 'desc')->get()->map(function($order) {
-                $order->custom_image_url = $order->custom_image ? asset('images/' . $order->custom_image) : null;
-                $order->requested_on = \Carbon\Carbon::parse($order->created_at)->format('d-M-Y H:i A');
-                return $order;
-            });
-
             return response()->json([
                 'success' => true,
                 'message' => 'Final details saved successfully!',
-                'bulkOrders' => $bulkOrders
+                'bulkOrders' => $this->listOrders()
             ]);
         } catch (\Exception $e) {
             Log::error('Bulk Order Details Update Error: ' . $e->getMessage());

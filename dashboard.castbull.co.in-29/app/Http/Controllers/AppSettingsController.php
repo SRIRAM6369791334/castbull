@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\AppSetting;
 use App\Models\SizeChart;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AppSettingsController extends Controller
 {
@@ -23,7 +25,7 @@ class AppSettingsController extends Controller
             }
         }
 
-        $settings = AppSetting::all()->groupBy('user_type');
+        $settings = AppSetting::orderBy('id')->get()->groupBy('user_type');
         $sizeCharts = SizeChart::orderBy('serial_no', 'asc')->get();
         $checkoutSettings = \Illuminate\Support\Facades\DB::table('checkout_settings')->where('id', 1)->first();
         
@@ -39,13 +41,25 @@ class AppSettingsController extends Controller
             'settings.*.max_quantity' => 'required|integer|min:0',
         ]);
 
-        foreach ($data['settings'] as $settingData) {
-            $setting = AppSetting::find($settingData['id']);
-            $setting->update([
-                'min_quantity' => $settingData['min_quantity'],
-                'max_quantity' => $settingData['max_quantity'],
-            ]);
+        foreach ($data['settings'] as $index => $settingData) {
+            $minimum = (int) $settingData['min_quantity'];
+            $maximum = (int) $settingData['max_quantity'];
+            if ($maximum > 0 && $maximum < $minimum) {
+                $setting = AppSetting::findOrFail($settingData['id']);
+                throw ValidationException::withMessages([
+                    "settings.$index.max_quantity" => "{$setting->user_type} / {$setting->product_type}: Maximum quantity ($maximum) must be at least the minimum quantity ($minimum). Enter 0 for no maximum.",
+                ]);
+            }
         }
+
+        DB::transaction(function () use ($data) {
+            foreach ($data['settings'] as $settingData) {
+                AppSetting::findOrFail($settingData['id'])->update([
+                    'min_quantity' => $settingData['min_quantity'],
+                    'max_quantity' => $settingData['max_quantity'],
+                ]);
+            }
+        });
 
         return redirect()->back()->with('success', 'Settings updated successfully!');
     }

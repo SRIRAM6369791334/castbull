@@ -40,7 +40,8 @@ class BannerImagesController extends Controller {
         $request->validate( [
             'banner_image' => 'required|mimes:png,jpg,webp,jpeg',
             'title' => 'nullable|string|max:255',
-            'subtitle' => 'nullable|string|max:255'
+            'subtitle' => 'nullable|string|max:255',
+            'button_url' => ['nullable', 'string', 'max:500', $this->destinationRule()],
         ] );
 
         if ( $request->hasFile( 'banner_image' ) ) {
@@ -49,14 +50,11 @@ class BannerImagesController extends Controller {
             BannerImage::create( [
                 'banner_image' =>  $path,
                 'title' => $request->title,
-                'subtitle' => $request->subtitle
+                'subtitle' => $request->subtitle,
+                'button_url' => $request->input('button_url')
             ] );
 
-            $bannerImages =  BannerImage::orderBy( 'id', 'asc' )->get();
-            return response()->json( [
-                'message' => 'Banner Image Added Successfully',
-                'bannerImages' => $bannerImages
-            ] );
+            return $this->bannerResponse('Banner image added successfully');
         }
         return redirect( 'bannerImages' )->with( 'error', 'No Image found' );
     }
@@ -91,83 +89,31 @@ class BannerImagesController extends Controller {
     * @return \Illuminate\Http\Response
     */
 
-    public function update( Request $request, $id ) {
-
-        $banner = BannerImage::findOrFail( $id );
-
-        $request->validate( [
-            'banner_image' => $request->hasFile( 'banner_image' ) ? 'required|mimes:png,jpg,webp,jpeg' : '',
+    public function update(Request $request, $id)
+    {
+        $banner = BannerImage::findOrFail($id);
+        $data = $request->validate([
+            'banner_image' => 'nullable|mimes:png,jpg,webp,jpeg',
             'title' => 'nullable|string|max:255',
-            'subtitle' => 'nullable|string|max:255'
-        ] );
-        if ( $request->hasFile( 'banner_image' ) ) {
-            $bannerImage = $request->file( 'banner_image' );
-            $path =  $bannerImage->store( 'banner_images', 'public' );
-            File::delete( public_path( 'images/' ) . $banner->banner_image );
-            $banner->update( [
-                'banner_image' =>  $path,
-                'title' => $request->title,
-                'subtitle' => $request->subtitle
-            ] );
-
-            $bannerImages =  BannerImage::orderBy( 'id', 'asc' )->get();
-
-            return response()->json( [
-                'message' => 'Banner Image Updated Successfully',
-                'bannerImages' => $bannerImages
-            ] );
-        } else {
-            $banner->update( [
-                'title' => $request->title,
-                'subtitle' => $request->subtitle
-            ] );
-
-            $bannerImages =  BannerImage::orderBy( 'id', 'asc' )->get();
-
-            return response()->json( [
-                'message' => 'Banner Image Updated Successfully',
-                'bannerImages' => $bannerImages
-            ] );
+            'subtitle' => 'nullable|string|max:255',
+            'button_url' => ['nullable', 'string', 'max:500', $this->destinationRule()],
+        ]);
+        $previousImage = $banner->banner_image;
+        if ($request->hasFile('banner_image')) {
+            $data['banner_image'] = $request->file('banner_image')->store('banner_images', 'public');
         }
+
+        $banner->update($data);
+        if ($previousImage !== $banner->banner_image && $previousImage && !BannerImage::where('banner_image', $previousImage)->exists()) {
+            File::delete(public_path('images/'.$previousImage));
+        }
+
+        return $this->bannerResponse('Banner image updated successfully');
     }
 
-    public function updateimage( Request $request, $id ) {
-
-        $banner = BannerImage::findOrFail( $id );
-
-        $request->validate( [
-            'banner_image' => $request->hasFile( 'banner_image' ) ? 'required|mimes:png,jpg,webp,jpeg' : '',
-            'title' => 'nullable|string|max:255',
-            'subtitle' => 'nullable|string|max:255'
-        ] );
-        if ( $request->hasFile( 'banner_image' ) ) {
-            $bannerImage = $request->file( 'banner_image' );
-            $path =  $bannerImage->store( 'banner_images', 'public' );
-            File::delete( public_path( 'images/' ) . $banner->banner_image );
-            $banner->update( [
-                'banner_image' =>  $path,
-                'title' => $request->title,
-                'subtitle' => $request->subtitle
-            ] );
-
-            $webbannerImages = BannerImage::orderBy( 'id', 'asc' )->get();
-
-            return response()->json( [
-                'message' => 'Banner Image Added Successfully',
-                'webbannerImages' => $webbannerImages
-            ] );
-        } else {
-            $banner->update( [
-                'title' => $request->title,
-                'subtitle' => $request->subtitle
-            ] );
-
-            $webbannerImages = BannerImage::orderBy( 'id', 'asc' )->get();
-            return response()->json( [
-                'message' => 'Banner Image Added Successfully',
-                'webbannerImages' => $webbannerImages
-            ] );
-        }
+    public function updateimage(Request $request, $id)
+    {
+        return $this->update($request, $id);
     }
 
     /**
@@ -180,39 +126,37 @@ class BannerImagesController extends Controller {
     public function destroy( $id ) {
         $banner = BannerImage::findOrFail( $id );
 
-        if ( File::exists( public_path( 'images/' ) . $banner->banner_image ) ) {
-            File::delete( public_path( 'images/' ) . $banner->banner_image );
-            $banner->delete();
-
-            $bannerImages =  BannerImage::orderBy( 'id', 'asc' )->get();
-
-            return response()->json( [
-                'message' => 'Banner Added Successfully',
-                'bannerImages' => $bannerImages
-            ] );
+        $path = $banner->banner_image;
+        $banner->delete();
+        if ($path && !BannerImage::where('banner_image', $path)->exists()) {
+            File::delete(public_path('images/'.$path));
         }
 
-        return redirect( 'bannerImages' )->with( 'error', 'Banner Image Deleted Failed' );
+        return $this->bannerResponse('Banner deleted successfully');
+    }
+
+    private function bannerResponse(string $message)
+    {
+        $images = BannerImage::orderBy('id')->get();
+        return response()->json(['message' => $message, 'bannerImages' => $images, 'webbannerImages' => $images]);
+    }
+
+    private function destinationRule(): \Closure
+    {
+        return function ($attribute, $value, $fail) {
+            $local = str_starts_with($value, '/') && !str_starts_with($value, '//') && !str_contains($value, '\\');
+            $secure = str_starts_with($value, 'https://') && filter_var($value, FILTER_VALIDATE_URL);
+            if (!$local && !$secure) {
+                $fail('Enter a website path beginning with / or a valid HTTPS link.');
+            }
+        };
     }
 
     // web banner delete
 
-    public function destroyweb( $id ) {
-        $webbannerImages = BannerImage::findOrFail( $id );
-
-        if ( File::exists( public_path( 'images/' ) . $webbannerImages->banner_image ) ) {
-            File::delete( public_path( 'images/' ) . $webbannerImages->banner_image );
-            $webbannerImages->delete();
-
-            $webbannerImages = BannerImage::orderBy( 'id', 'asc' )->get();
-
-            return response()->json( [
-                'webbannerImages' => 'Banner Delete Successfully',
-                'webbannerImages' => $webbannerImages
-            ] );
-        }
-
-        return redirect( 'webbannerImages' )->with( 'error', 'Banner Image Deleted Failed' );
+    public function destroyweb($id)
+    {
+        return $this->destroy($id);
     }
 
     public function updateOrder( Request $request ) {
@@ -223,30 +167,8 @@ class BannerImagesController extends Controller {
         return response()->json( [ 'success' => true ] );
     }
 
-    public function addbanner( Request $request ) {
-        $request->validate( [
-            'banner_image' => 'required|mimes:png,jpg,webp,jpeg',
-            'title' => 'nullable|string|max:255',
-            'subtitle' => 'nullable|string|max:255'
-        ] );
-        // dd($request);
-
-        if ( $request->hasFile( 'banner_image' ) ) {
-            $bannerImage = $request->file( 'banner_image' );
-            $path =  $bannerImage->store( 'banner_images', 'public' );
-            BannerImage::create( [
-                'banner_image' =>  $path,
-                'title' => $request->title,
-                'subtitle' => $request->subtitle
-            ] );
-
-            $webbannerImages = BannerImage::orderBy( 'id', 'asc' )->get();
-
-            return response()->json( [
-                'message' => 'Banner Image Added Successfully',
-                'webbannerImages' => $webbannerImages
-            ] );
-        }
-        return redirect( 'webbannerImages' )->with( 'error', 'No Image found' );
+    public function addbanner(Request $request)
+    {
+        return $this->store($request);
     }
 }

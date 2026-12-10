@@ -513,7 +513,7 @@
                 </div>
               </div>
 
-              @if($mpOrder->delivery_status == 0)
+              @if($mpOrder->delivery_status == 0 && $mpOrder->payment_status != 1 && !$mpOrder->is_cancelled)
               <div class="alert alert-warning mb-4 rounded-3 border-0 d-flex align-items-center gap-2">
                 <i class="fa-solid fa-clock-rotate-left fs-5 me-1"></i>
                 <span>{{ gt('Your order is pending. Please complete the bank transfer below and upload your receipt proof.') }}</span>
@@ -529,30 +529,31 @@
                 </div>
               </div>
 
-              <div class="p-4 bg-white rounded-3 border border-dashed border-primary">
-                <form id="proof-upload-form" enctype="multipart/form-data">
+              <div class="p-4 bg-white rounded-3 border border-dashed border-primary payment-proof-panel">
+                <form class="proof-upload-form" enctype="multipart/form-data">
                   @csrf
                   <input type="hidden" name="order_id" value="{{ $mpOrder->order_id }}">
 
                   <div class="row align-items-end g-3">
                     <div class="col-lg-7">
-                      <label class="premium-form-label mb-1">{{ gt('Upload Transfer Proof') }}</label>
+                      <label for="payment_proof" class="premium-form-label mb-1">{{ gt('Upload Transfer Proof') }}</label>
                       <p class="text-muted small mb-2">{{ gt('Upload receipt image (JPG, PNG, WebP up to 5MB).') }}</p>
                       <input type="file" name="payment_proof" id="payment_proof" class="premium-form-input p-2" accept="image/*" required>
                     </div>
                     <div class="col-lg-5">
                       <button type="submit" class="cs_btn cs_style_1 w-100 font-weight-bold py-3 rounded-3" id="upload-btn" style="background: #1C30A3; color: white;">
-                        <i class="fa-solid fa-cloud-arrow-up me-2"></i> {{ gt('Confirm & Upload') }}
+                        <i class="fa-solid fa-cloud-arrow-up me-2"></i> <span class="proof-button-label">{{ $mpOrder->payment_proof ? gt('Replace Proof') : gt('Confirm & Upload') }}</span>
                       </button>
                     </div>
                   </div>
                 </form>
+                <p class="proof-status mt-2 mb-0" role="status"></p>
 
-                <div id="proof-preview-container" class="mt-3 {{ $mpOrder->payment_proof ? '' : 'd-none' }}">
+                <div id="proof-preview-container" class="proof-preview-container mt-3 {{ $mpOrder->payment_proof ? '' : 'd-none' }}">
                   <label class="text-muted small d-block mb-2">{{ gt('Uploaded Proof:') }}</label>
                   <div class="position-relative d-inline-block">
-                    <img src="{{ $mpOrder->payment_proof ? rtrim(env('MAIN_URL'), '/').'/uploads/proof/'.$mpOrder->payment_proof : '' }}"
-                      id="proof-preview" style="max-width: 180px; border-radius: 10px; border: 1px solid #E2E8F0;" alt="Proof">
+                    <img @if($mpOrder->payment_proof) src="{{ route('order.payment_proof', ['orderId' => $mpOrder->order_id]) }}" @endif
+                      id="proof-preview" class="proof-preview" style="max-width: 180px; border-radius: 10px; border: 1px solid #E2E8F0;" alt="Proof">
                     <div class="mt-2">
                       <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i> {{ gt('Submitted') }}</span>
                     </div>
@@ -599,7 +600,7 @@
                     <tr>
                       <td class="font-weight-bold text-dark">#{{ $order->order_id }}</td>
                       <td>{{ $order->date_ordered_on ? $order->date_ordered_on->format('M d, Y') : $order->created_at->format('M d, Y') }}</td>
-                      <td class="font-weight-bold text-primary">{{ format_currency($order->grand_total_amount) }}</td>
+                      <td class="font-weight-bold text-primary">{{ $order->receiptSymbol() }}{{ number_format($order->receiptAmount(), 2) }}</td>
                       <td>
                         <span class="status-badge" style="background-color: rgba(28, 48, 163, 0.08); color: {{ $order->status_color }};">
                           <i class="fa-solid fa-circle text-xs" style="font-size: 8px;"></i>
@@ -701,7 +702,7 @@
                     <tr>
                       <td class="font-weight-bold text-dark">#{{ $order->order_id }}</td>
                       <td>{{ $order->date_ordered_on ? $order->date_ordered_on->format('M d, Y') : $order->created_at->format('M d, Y') }}</td>
-                      <td class="font-weight-bold text-primary">{{ format_currency($order->grand_total_amount) }}</td>
+                      <td class="font-weight-bold text-primary">{{ $order->receiptSymbol() }}{{ number_format($order->receiptAmount(), 2) }}</td>
                       <td>
                         <span class="status-badge" style="background-color: rgba(28, 48, 163, 0.08); color: {{ $order->status_color }};">
                           <i class="fa-solid fa-circle text-xs" style="font-size: 8px;"></i>
@@ -878,7 +879,7 @@
                     </div>
 
                     <div class="pt-3 border-top d-flex gap-3 align-items-center">
-                      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill font-weight-bold px-3" onclick='openAddressModal({{ json_encode($address) }})'>
+                      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill font-weight-bold px-3" onclick='openAddressModal(@json($address))'>
                         <i class="fa-solid fa-pen me-1"></i> {{ gt('Edit') }}
                       </button>
                       <button type="button" class="btn btn-sm btn-outline-danger rounded-pill font-weight-bold px-3" onclick="deleteAddress({{ $address->id }})">
@@ -1037,11 +1038,11 @@
           <form id="addressForm" class="text-start">
             <div class="mb-3">
               <label class="form-label">{{ gt('Full Name') }} *</label>
-              <input type="text" id="swal-name" class="swal2-input m-0 w-100" placeholder="{{ gt('e.g. John Doe') }}" value="${isEdit ? address.address_username : ''}">
+              <input type="text" id="swal-name" class="swal2-input m-0 w-100" placeholder="{{ gt('e.g. John Doe') }}">
             </div>
             <div class="mb-3">
               <label class="form-label">{{ gt('Contact Number') }} *</label>
-              <input type="tel" id="swal-phone" class="swal2-input m-0 w-100" placeholder="{{ gt('e.g. 9876543210') }}" value="${isEdit ? address.address_phone_number : ''}">
+              <input type="tel" id="swal-phone" class="swal2-input m-0 w-100" placeholder="{{ gt('e.g. 9876543210') }}">
             </div>
             <div class="row">
               <div class="col-6 mb-3">
@@ -1054,34 +1055,34 @@
               </div>
               <div class="col-6 mb-3">
                 <label class="form-label">{{ gt('Country') }} *</label>
-                <input type="text" id="swal-country" class="swal2-input m-0 w-100" value="${isEdit ? address.country : '{{ gt('India') }}'}">
+                <input type="text" id="swal-country" class="swal2-input m-0 w-100">
               </div>
             </div>
             <div class="mb-3">
               <label class="form-label">{{ gt('House No / Building') }} *</label>
-              <input type="text" id="swal-line1" class="swal2-input m-0 w-100" value="${isEdit ? address.address_line_one : ''}">
+              <input type="text" id="swal-line1" class="swal2-input m-0 w-100">
             </div>
             <div class="mb-3">
               <label class="form-label">{{ gt('Street / Colony') }} *</label>
-              <input type="text" id="swal-line2" class="swal2-input m-0 w-100" value="${isEdit ? address.address_line_two || '' : ''}">
+              <input type="text" id="swal-line2" class="swal2-input m-0 w-100">
             </div>
             <div class="mb-3">
               <label class="form-label">{{ gt('Landmark') }}</label>
-              <input type="text" id="swal-landmark" class="swal2-input m-0 w-100" value="${isEdit ? address.landmark || '' : ''}">
+              <input type="text" id="swal-landmark" class="swal2-input m-0 w-100">
             </div>
             <div class="row">
               <div class="col-6 mb-3">
                 <label class="form-label">{{ gt('City') }} *</label>
-                <input type="text" id="swal-city" class="swal2-input m-0 w-100" value="${isEdit ? address.city : ''}">
+                <input type="text" id="swal-city" class="swal2-input m-0 w-100">
               </div>
               <div class="col-6 mb-3">
                 <label class="form-label">{{ gt('State') }} *</label>
-                <input type="text" id="swal-state" class="swal2-input m-0 w-100" value="${isEdit ? address.state : ''}">
+                <input type="text" id="swal-state" class="swal2-input m-0 w-100">
               </div>
             </div>
             <div class="mb-3">
-              <label class="form-label">{{ gt('Pincode') }} *</label>
-              <input type="text" id="swal-pincode" class="swal2-input m-0 w-100" value="${isEdit ? address.pincode : ''}">
+              <label class="form-label" for="swal-pincode">{{ gt('Pincode') }} *</label>
+              <input type="text" id="swal-pincode" class="swal2-input m-0 w-100">
             </div>
           </form>
           <style>
@@ -1094,6 +1095,31 @@
       confirmButtonColor: '#1C30A3',
       cancelButtonColor: '#dc3545',
       focusConfirm: false,
+      didOpen: () => {
+        const country = document.getElementById('swal-country');
+        const addressFields = {
+          'name': 'address_username',
+          'phone': 'address_phone_number',
+          'line1': 'address_line_one',
+          'line2': 'address_line_two',
+          'landmark': 'landmark',
+          'city': 'city',
+          'state': 'state',
+          'pincode': 'pincode',
+          'country': 'country',
+        };
+        for (const [field, property] of Object.entries(addressFields)) {
+          document.getElementById('swal-' + field).value = address?.[property] ?? '';
+        }
+        if (!isEdit) country.value = @json(gt('India'));
+        let selectedCountry = country.value.trim().toLowerCase();
+        country.addEventListener('change', () => {
+          const next = country.value.trim().toLowerCase();
+          if (next === selectedCountry) return;
+          selectedCountry = next;
+          ['swal-city', 'swal-state', 'swal-pincode'].forEach(id => { document.getElementById(id).value = ''; });
+        });
+      },
       preConfirm: () => {
         const data = {
           address_username: document.getElementById('swal-name').value,
@@ -1109,7 +1135,17 @@
           _token: "{{ csrf_token() }}"
         };
 
-        if (!data.address_username || !data.address_phone_number || !data.address_line_one || !data.city || !data.state || !data.pincode) {
+        const pin = document.getElementById('swal-pincode');
+        pin.removeAttribute('aria-invalid');
+        pin.removeAttribute('aria-describedby');
+        if (!data.pincode.trim()) {
+          pin.setAttribute('aria-invalid', 'true');
+          pin.setAttribute('aria-describedby', 'swal2-validation-message');
+          Swal.showValidationMessage(@json(gt('Enter the postal code for the selected country.')));
+          pin.focus();
+          return false;
+        }
+        if (!data.address_username || !data.address_phone_number || !data.address_line_one || !data.country || !data.city || !data.state) {
           Swal.showValidationMessage("{{ gt('Please fill all required fields') }} (*)");
           return false;
         }
@@ -1281,8 +1317,8 @@
           method: 'GET',
           success: function(res) {
             const order = res.order;
-            const cSymbol = window.__currency?.symbol || '$';
-            const cRate = window.__currency?.rate || 1;
+            const cSymbol = order.receipt_symbol;
+            const cRate = order.receipt_rate;
             let itemsHtml = '';
 
             if (order.items && order.items.length > 0) {
@@ -1317,6 +1353,11 @@
               itemsHtml = '<p style="text-align: center; padding: 20px; color: #999;">{{ gt("No items found for this order.") }}</p>';
             }
 
+            const safeNote = document.createElement('div');
+            safeNote.textContent = order.order_notes || '';
+            const safeTracking = document.createElement('div');
+            safeTracking.textContent = order.tracking_number || '';
+            const notesHtml = order.order_notes ? `<div style="white-space: pre-wrap; text-align: left; margin-top: 15px;"><strong>{{ gt('Delivery instructions') }}</strong><p>${safeNote.innerHTML}</p></div>` : '';
             const address = order.shipping_address;
             const addressHtml = address ? `
                 <div style="text-align: left; padding: 15px; background: #f9f9f9; border-radius: 10px; margin-top: 15px;">
@@ -1329,7 +1370,7 @@
               ` : '';
 
             let bankDetailsHtml = '';
-            if (order.payment_method === 'mp' && order.bank_details) {
+            if (order.can_upload_payment_proof && order.bank_details) {
               const bankString = encodeURIComponent(JSON.stringify(order.bank_details));
               bankDetailsHtml = `
                     <div style="margin-top: 15px; padding: 15px; background: #eef2ff; border: 1px dashed #1C30A3; border-radius: 8px; text-align: center;">
@@ -1341,6 +1382,22 @@
                   `;
             }
 
+            const proofUrl = order.payment_proof_url ? encodeURI(order.payment_proof_url).replaceAll('"', '%22') : '';
+            const proofHtml = proofUrl || order.can_upload_payment_proof ? `
+              <div class="payment-proof-panel mt-3 text-start">
+                ${order.can_upload_payment_proof ? `<form class="proof-upload-form">
+                  <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="order_id" value="${encodeURIComponent(order.order_id)}">
+                  <label for="details-payment-proof">{{ gt('Upload Transfer Proof') }}</label>
+                  <input type="file" id="details-payment-proof" name="payment_proof" accept="image/*" required>
+                  <button type="submit" class="btn btn-primary btn-sm mt-2"><span class="proof-button-label">${proofUrl ? @json(gt('Replace Proof')) : @json(gt('Confirm & Upload'))}</span></button>
+                </form>` : ''}
+                <p class="proof-status mt-2 mb-0" role="status"></p>
+                <div class="proof-preview-container mt-2 ${proofUrl ? '' : 'd-none'}">
+                  <img class="proof-preview" ${proofUrl ? `src="${proofUrl}"` : ''} alt="{{ gt('Uploaded Proof') }}" style="max-width: 180px; max-height: 180px;">
+                </div>
+              </div>` : '';
+
             const contentHtml = `
                 <div style="padding: 10px;">
                   <div style="display: flex; justify-content: space-between; margin-bottom: 20px; text-align: left;">
@@ -1351,6 +1408,7 @@
                     <div style="text-align: right;">
                       <p style="margin: 0; color: #666; font-size: 12px;">{{ gt('Status') }}</p>
                       <span style="color: ${order.status_color}; font-weight: 600; font-size: 13px;">${order.status_text}</span>
+                      ${order.tracking_number ? `<p class="mb-0 mt-1">{{ gt('Tracking number') }}: ${safeTracking.innerHTML}</p>` : ''}
                     </div>
                   </div>
 
@@ -1385,12 +1443,13 @@
                     </div>
                      <div style="display: flex; justify-content: space-between; font-size: 16px; font-weight: 700; margin-top: 5px; color: #1C30A3;">
                        <span>{{ gt('Total Amount') }}</span>
-                       <span>${cSymbol}${(parseFloat(order.grand_total_amount) * cRate).toFixed(2)}</span>
+                       <span>${cSymbol}${Number(order.receipt_amount).toFixed(2)}</span>
                      </div>
                   </div>
 
-                  ${addressHtml}
+                  ${addressHtml}${notesHtml}
                   ${bankDetailsHtml}
+                  ${proofHtml}
                 </div>
               `;
 
@@ -1465,15 +1524,14 @@
   }
 
   $(document).ready(function() {
-    $('#proof-upload-form').on('submit', function(e) {
+    $(document).on('submit', '.proof-upload-form', function(e) {
       e.preventDefault();
-      const form = $(this)[0];
+      const form = this;
       const formData = new FormData(form);
-      const btn = $('#upload-btn');
-      const originalText = btn.text();
-
-      btn.prop('disabled', true).text("{{ gt('Uploading...') }}");
-      showLoader("{{ gt('Uploading payment proof...') }}");
+      const btn = $(form).find('button[type="submit"]');
+      const status = $(form).closest('.payment-proof-panel').find('.proof-status');
+      btn.prop('disabled', true);
+      status.removeClass('text-danger text-success').text(@json(gt('Uploading payment proof...')));
 
       $.ajax({
         url: "{{ route('order.upload_proof') }}",
@@ -1482,30 +1540,23 @@
         processData: false,
         contentType: false,
         success: function(res) {
-          if (res.success) {
-            Swal.fire({
-              title: "{{ gt('Success!') }}",
-              text: res.message,
-              icon: 'success',
-              confirmButtonColor: '#1C30A3'
-            }).then(() => {
-              hideLoader();
-              $('#proof-preview').attr('src', res.proof_url);
-              $('#proof-preview-container').removeClass('d-none');
-              btn.prop('disabled', false).text(originalText);
-              form.reset();
-            });
-          } else {
-            hideLoader();
-            Swal.fire("{{ gt('Error') }}", res.message, 'error');
-            btn.prop('disabled', false).text(originalText);
-          }
+          status.addClass('text-success').text(res.message);
+          $('.proof-upload-form').filter(function() {
+            return this.elements.order_id.value === form.elements.order_id.value;
+          }).each(function() {
+            $(this).find('.proof-button-label').text(@json(gt('Replace Proof')));
+            const panel = $(this).closest('.payment-proof-panel');
+            panel.find('.proof-preview').attr('src', res.proof_url + '?updated=' + Date.now());
+            panel.find('.proof-preview-container').removeClass('d-none');
+          });
+          form.reset();
         },
         error: function(xhr) {
-          hideLoader();
-          const msg = xhr.responseJSON ? xhr.responseJSON.message : "{{ gt('Upload failed.') }}";
-          Swal.fire("{{ gt('Error') }}", msg, 'error');
-          btn.prop('disabled', false).text(originalText);
+          const msg = xhr.responseJSON?.errors?.payment_proof?.[0] || xhr.responseJSON?.message || @json(gt('Upload failed.'));
+          status.addClass('text-danger').text(msg);
+        },
+        complete: function() {
+          btn.prop('disabled', false);
         }
       });
     });

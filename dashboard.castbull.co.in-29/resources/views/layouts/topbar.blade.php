@@ -5,20 +5,20 @@
             <div class="navbar-brand-box">
                 <a href="index" class="logo logo-dark">
                     <span class="logo-sm">
-                        <img src="{{ URL::asset('assets/images/favicon1.png') }}" alt="" height="22">
+                        <img src="{{ URL::asset('assets/images/Saaluvesa_log_trans.png') }}" alt="" height="22">
                     </span>
                     <span class="logo-lg">
-                        <img src="{{ URL::asset('assets/images/favicon1.png') }}" alt="" height="22"> <span
+                        <img src="{{ URL::asset('assets/images/Saaluvesa_log_trans.png') }}" alt="" height="22"> <span
                             class="logo-txt">@lang('translation.Saaluvesa')</span>
                     </span>
                 </a>
 
                 <a href="index" class="logo logo-light">
                     <span class="logo-sm">
-                        <img src="{{ URL::asset('assets/images/favicon1.png') }}" alt="" height="22">
+                        <img src="{{ URL::asset('assets/images/Saaluvesa_log_trans.png') }}" alt="" height="22">
                     </span>
                     <span class="logo-lg">
-                        <img src="{{ URL::asset('assets/images/favicon1.png') }}" alt="" height="22"> <span
+                        <img src="{{ URL::asset('assets/images/Saaluvesa_log_trans.png') }}" alt="" height="22"> <span
                             class="logo-txt">@lang('translation.Saaluvesa')</span>
                     </span>
                 </a>

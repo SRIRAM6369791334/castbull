@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\MilkSlot;
 use App\Models\ProductOrder;
 use App\Models\ProductRefund;
 use App\Models\ProductSlot;
-use App\Models\ProductVarient;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,75 +39,81 @@ class ProductSlotController extends Controller
 
     public function cancelProductSlot(Request $request)
     {
-        $productSlotId =   $request->product_slot_id;
-        // $reasonForCancel = $request->reason_for_cancel;
+        $data = $request->validate(['product_slot_id' => 'required|integer']);
+        $initialSlot = ProductSlot::findOrFail($data['product_slot_id']);
 
-        $productSlot = ProductSlot::findOrFail($productSlotId);
+        DB::transaction(function () use ($initialSlot) {
+            $order = ProductOrder::where('order_id', $initialSlot->order_id)->lockForUpdate()->firstOrFail();
+            $slot = ProductSlot::whereKey($initialSlot->id)->lockForUpdate()->firstOrFail();
+            if ((int) $slot->is_cancelled === 1) {
+                return;
+            }
 
-        $orderId = $productSlot->order_id;
-        $prover_id = $productSlot->product_varient_id;
-        $proid = $productSlot->product_id;
-        $quet = $productSlot->quantity;
+            abort_unless((int) $slot->is_cancelled === 2
+                || ((int) $order->payment_status !== 1 && (int) $slot->delivery_status === 0),
+                409, 'This order line is no longer eligible for cancellation.');
 
+            if ($slot->stock_debit) {
+                $this->restoreShopStock($slot);
+            }
 
+            ProductRefund::firstOrCreate(
+                ['order_id' => $slot->order_id, 'slot_id' => $slot->id],
+                ['cancelled_by' => 'Admin', 'refund_status' => 0]
+            );
+            $slot->update(['is_cancelled' => 1, 'delivery_status' => 5]);
 
+            if (!ProductSlot::where('order_id', $order->order_id)
+                ->where(fn ($query) => $query->whereNull('is_cancelled')->orWhere('is_cancelled', '!=', 1))->exists()) {
+                $order->update(['is_cancelled' => 1, 'delivery_status' => 5]);
+            }
+        }, 3);
 
-        ProductRefund::create([
-            'order_id' => $orderId, 'slot_id' => $productSlotId, 'cancelled_by' => "Admin", 'refund_status' => 0
-        ]);
+        $productSlots = ProductSlot::with('order.customer.user_addresses', 'product', 'productVarient')
+            ->where('order_id', $initialSlot->order_id)->get()->map(function ($slot) {
+                $slot->delivery_date = Carbon::parse($slot->delivery_date)->format('d-M-Y');
+                return $slot;
+            });
 
+        return response()->json(['message' => 'Slot cancelled successfully', 'productSlots' => $productSlots]);
+    }
 
-        $productscount = ProductSlot::where('order_id', $orderId)->where('is_cancelled', 2)->count();
+    private function restoreShopStock(ProductSlot $slot): void
+    {
+        $debit = $slot->stock_debit;
+        $quantity = (int) $debit['quantity'];
+        $productQuery = DB::table('products')->where('id', $slot->product_id);
+        abort_unless($productQuery->lockForUpdate()->first() && $quantity > 0, 409, 'The recorded inventory debit cannot be restored.');
 
-        if ($productscount > 0) {
-            // If any product is canceled, update ProductSlot and check if all products are canceled
-            $productSlot->update([
-                "is_cancelled" => 1,
-                "delivery_status" => 5,
-                // "cancel_reason" => $reasonForCancel
+        $stock = null;
+        if ($debit['stock_row_id']) {
+            $stockQuery = DB::table('productstocks')->where('id', $debit['stock_row_id'])->where('productid', $slot->product_id);
+            $stock = $stockQuery->lockForUpdate()->first();
+            abort_unless($stock && (int) $stock->salestock >= $quantity, 409, 'The recorded stock is unavailable for restoration.');
+            $stockQuery->update([
+                'availablestock' => $stock->availablestock + $quantity,
+                'salestock' => $stock->salestock - $quantity,
+                'last_stockupdate_date' => now(),
             ]);
+        }
 
-            $totalProductsCount = ProductSlot::where('order_id', $orderId)->count();
-            $cancelledProductsCount = ProductSlot::where('order_id', $orderId)->where('is_cancelled', 1)->count();
-
-            if ($cancelledProductsCount == $totalProductsCount) {
-                // If all products are canceled, update ProductOrder
-                ProductOrder::where("order_id", $orderId)->update([
-                    "is_cancelled" => 1,
-                    "delivery_status" => 5,
-                ]);
+        if ($debit['variant_id'] && (!$stock || (int) $stock->pro_ver_id === (int) $debit['variant_id'])) {
+            $variant = DB::table('product_varient')->where('id', $debit['variant_id'])->where('product_id', $slot->product_id);
+            abort_unless($variant->lockForUpdate()->first(), 409, 'The recorded variant is unavailable for restoration.');
+            if ($stock) {
+                $variant->update(['product_qty' => $stock->availablestock + $quantity, 'updated_at' => now()]);
+            } else {
+                $variant->increment('product_qty', $quantity, ['updated_at' => now()]);
             }
         }
 
-
-        $product =  DB::table('productstocks')->where("productid", $proid)->where('pro_ver_id', $prover_id)->first();
-
-
-
-        DB::table('productstocks')->where("productid", $proid)->where('pro_ver_id', $prover_id)->update([
-            "overallstock" => $product->overallstock + $quet,
-            "availablestock" => $product->availablestock + $quet,
-            "salestock" => $product->salestock - $quet,
-
-
-        ]);
-
-        $provaer = ProductVarient::where('product_id', $proid)->where('id', $prover_id)->first();
-        ProductVarient::where('product_id', $proid)->where('id', $prover_id)->update([
-            "product_qty" => $provaer->product_qty + $quet,
-        ]);
-
-
-
-        $productSlots = ProductSlot::query()->with("order.customer.user_addresses", "product", "productVarient")->where("order_id", $orderId)->get()->map(function ($item) {
-            $item->delivery_date = Carbon::parse($item->delivery_date)->format('d-M-Y');
-            return $item;
-        });
-
-        return response()->json([
-            "message" => "Category Added Successfully",
-            "productSlots" => $productSlots
-        ]);
+        $sharedStock = DB::table('productstocks')->where('productid', $slot->product_id)->where('pro_ver_id', 0)
+            ->orderBy('id')->value('availablestock');
+        if ($sharedStock !== null) {
+            $productQuery->update(['product_quantity' => $sharedStock]);
+        } else {
+            $productQuery->increment('product_quantity', $quantity);
+        }
     }
 
     public function cancelrequests(){

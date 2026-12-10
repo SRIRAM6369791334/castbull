@@ -59,6 +59,17 @@ class Sample extends Model
         return is_array($decoded) ? $decoded : [];
     }
 
+    public function availableSizes(): array
+    {
+        return array_values(array_unique(array_filter(array_map('trim', $this->sizes ?? []), 'strlen')));
+    }
+
+    public function hasSizes(?string $selection): bool
+    {
+        $requested = array_filter(array_map('trim', explode(',', $selection ?? '')));
+        return $requested !== [] && array_diff($requested, $this->availableSizes()) === [];
+    }
+
     public function getGsmAttribute($value)
     {
         $decoded = json_decode($value, true);

@@ -195,5 +195,5 @@
     {{--
     <script src="{{ URL::asset('assets/libs/flatpickr/flatpickr.min.js') }}"></script> --}}
 
-    <script src="{{ URL::asset('assets/js/app/ProductOrdersPage.js') }}"></script>
+    <script src="{{ URL::asset('assets/js/app/ProductOrdersPage.js') }}?v=2"></script>
 @endsection

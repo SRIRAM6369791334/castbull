@@ -52,7 +52,7 @@ class CustomDesignController extends Controller
         try {
             $validated = $request->validate([
                 'customproduct_id' => 'required|exists:customproducts,id',
-                'product_color_id' => 'nullable|exists:product_colors,id',
+                'product_color_id' => 'nullable|integer|min:1',
                 'canvas_width' => 'required|integer|min:100|max:2000',
                 'canvas_height' => 'required|integer|min:100|max:2000',
                 'product_color' => 'nullable|string|max:50',
@@ -126,6 +126,7 @@ class CustomDesignController extends Controller
                     // If Auth, we associate it below
                 }
             }
+            $this->requireAvailableColor($validated['customproduct_id'], $validated['product_color'] ?? null, $validated['product_color_id'] ?? null);
             $design->customproduct_id = $validated['customproduct_id'];
             $design->product_color_id = $validated['product_color_id'] ?? null;
             $design->user_id = Auth::check() ? Auth::user()->user_id : null;
@@ -241,15 +242,61 @@ class CustomDesignController extends Controller
                 'canvas_width' => $design->canvas_width,
                 'canvas_height' => $design->canvas_height,
                 'product_color' => $design->product_color,
+                'product_color_id' => $design->product_color_id,
                 'product_size' => $design->product_size,
-                'front_canvas_json' => $design->design_json_front,
-                'back_canvas_json' => $design->design_json_back,
-                'preview_front' => $design->preview_image_front ? Storage::disk('shared')->url($design->preview_image_front) : null,
-                'preview_back' => $design->preview_image_back ? Storage::disk('shared')->url($design->preview_image_back) : null,
+                'front_canvas_json' => $this->canvasWithStoredImages($design, 'front'),
+                'back_canvas_json' => $this->canvasWithStoredImages($design, 'back'),
+                'right_shoulder_canvas_json' => $this->canvasWithStoredImages($design, 'right_shoulder'),
+                'left_shoulder_canvas_json' => $this->canvasWithStoredImages($design, 'left_shoulder'),
+                'preview_front' => $design->preview_image_front ? route('designs.preview', ['design' => $design, 'side' => 'front']) : null,
+                'preview_back' => $design->preview_image_back ? route('designs.preview', ['design' => $design, 'side' => 'back']) : null,
                 'layers' => $design->layers,
                 'created_at' => $design->created_at,
             ]
         ]);
+    }
+
+    public function preview(CustomproductDesign $design, string $side)
+    {
+        abort_unless($design->user_id
+            ? Auth::user()?->user_id === $design->user_id
+            : $design->session_id === session()->getId(), 404);
+        $path = $design->{'preview_image_'.$side};
+        $prefix = '~\Auser_designs/user_[a-z0-9_-]+/design_'.(int) $design->id.'/'.preg_quote($side, '~').'\.png\z~i';
+        $disk = Storage::disk('shared');
+        abort_unless($path && preg_match($prefix, $path) && $disk->exists($path), 404);
+        return $disk->response($path, null, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    private function canvasWithStoredImages(CustomproductDesign $design, string $side): ?array
+    {
+        $canvas = $design->{'design_json_'.$side};
+        $canvas = is_string($canvas) ? json_decode($canvas, true) : $canvas;
+        if (!is_array($canvas) || !isset($canvas['objects'])) {
+            $objects = $design->layers->where('print_position', str_replace('_', '-', $side))->sortBy('z_index')
+                ->map(function (DesignLayer $layer) {
+                    $object = $layer->layer_json;
+                    $object = is_string($object) ? json_decode($object, true) : $object;
+                    if (is_array($object) && $layer->source_path) {
+                        $object['sourcePath'] = $layer->source_path;
+                    }
+                    return $object;
+                })->filter(fn ($object) => is_array($object))->values()->all();
+            if ($objects === []) {
+                return null;
+            }
+            $canvas = ['objects' => $objects];
+        }
+
+        foreach ($canvas['objects'] as &$object) {
+            if (($object['type'] ?? null) === 'image'
+                && preg_match('~\Auser_uploads/([a-z0-9_-]+\.(?:png|jpe?g|webp|gif|svg))\z~i', $object['sourcePath'] ?? '', $match)) {
+                $object['src'] = route('design.uploaded_image', ['filename' => $match[1]]);
+            }
+        }
+        unset($object);
+
+        return $canvas;
     }
 
     /**
@@ -314,9 +361,23 @@ class CustomDesignController extends Controller
             }
         }
 
+        $canvasFields = [
+            'front_canvas_json' => 'design_json_front',
+            'back_canvas_json' => 'design_json_back',
+            'right_shoulder_canvas_json' => 'design_json_right',
+            'left_shoulder_canvas_json' => 'design_json_left',
+        ];
+        foreach ($canvasFields as $payloadField => $existingField) {
+            if ($request->has($payloadField)) {
+                $request->merge([$existingField => $request->input($payloadField)]);
+            }
+        }
+
         // Validation (Optional in update, but good for data integrity)
         $request->validate([
             'design_name' => 'nullable|string|max:255',
+            'product_color_id' => 'nullable|integer|min:1',
+            'product_color' => 'nullable|string|max:50',
             'product_size' => 'nullable|string|max:255',
             'design_json_front' => 'nullable|string',
             'design_json_back' => 'nullable|string',
@@ -332,6 +393,12 @@ class CustomDesignController extends Controller
             'layers.*.height' => 'required_with:layers|numeric',
             'layers.*.print_position' => 'required_with:layers|string',
         ]);
+
+        if ($request->hasAny(['product_color_id', 'product_color'])) {
+            $this->requireAvailableColor($design->customproduct_id, $request->product_color, $request->product_color_id);
+            $design->product_color_id = $request->product_color_id;
+            $design->product_color = $request->product_color ?? 'Default';
+        }
 
         if ($request->has('design_json_front')) $design->design_json_front = $request->design_json_front;
         if ($request->has('design_json_back')) $design->design_json_back = $request->design_json_back;
@@ -384,6 +451,16 @@ class CustomDesignController extends Controller
             'message' => 'Design updated successfully', 
             'design_id' => $design->id
         ]);
+    }
+
+    private function requireAvailableColor(int $productId, ?string $name, ?int $colorId): void
+    {
+        $product = Customproduct::active()->find($productId);
+        if (!$product?->hasAvailableColor($name, $colorId)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'product_color' => 'This product colour is no longer available. Choose a current colour.',
+            ]);
+        }
     }
 
     /**
@@ -528,18 +605,16 @@ class CustomDesignController extends Controller
     public function uploadUserImage(Request $request)
     {
         $request->validate([
-            'image' => 'required|image|mimes:jpeg,png,jpg,svg|max:10240', // 10MB
+            'image' => 'required|image|mimes:jpeg,png,jpg,webp,gif|max:10240',
         ]);
 
         try {
             $path = $request->file('image')->store('user_uploads', 'shared');
             
-            $url = Storage::disk('shared')->url($path);
-            
             return response()->json([
                 'success' => true,
                 'path' => $path,
-                'url' => route('image.proxy', ['url' => $url]),
+                'url' => route('design.uploaded_image', ['filename' => basename($path)]),
                 'message' => 'Image uploaded successfully'
             ]);
         } catch (\Exception $e) {
