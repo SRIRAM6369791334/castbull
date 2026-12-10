@@ -14,7 +14,7 @@
 
                         <div class="text-center mb-4">
                             <a href="/">
-                                <img src="{{ URL::asset('assets/images/saaluvesa-seal.png') }}" alt=""
+                                <img src="{{ URL::asset('assets/images/Saaluvesa_log_trans.png') }}" alt=""
                                     style="width: 150px">
 
                             </a>

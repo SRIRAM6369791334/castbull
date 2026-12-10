@@ -12,7 +12,7 @@
                     <div class="home-wrapper text-center">
                         <a href="index" class="auth-logo">
                             <span class="logo-lg">
-                                <img src="assets/images/saaluvesa-seal.png" alt="" height="22"> <span class="logo-txt">Saaluvesa</span>
+                                <img src="assets/images/logo-sm.svg" alt="" height="22"> <span class="logo-txt">Saaluvesa</span>
                             </span>
                         </a>
                         <h3 class="mt-3">Let's get started with Saaluvesa</h3>

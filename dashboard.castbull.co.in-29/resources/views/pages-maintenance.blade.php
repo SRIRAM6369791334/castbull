@@ -12,7 +12,7 @@
                     <div class="home-wrapper text-center">
                         <a href="index" class="auth-logo">
                             <span class="logo-lg">
-                                <img src="{{ URL::asset('assets/images/saaluvesa-seal.png') }}" alt="" height="22"> <span
+                                <img src="{{ URL::asset('assets/images/logo-sm.svg') }}" alt="" height="22"> <span
                                     class="logo-txt">Milk Vandi</span>
                             </span>
                         </a>

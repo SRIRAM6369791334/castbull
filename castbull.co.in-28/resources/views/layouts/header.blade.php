@@ -41,7 +41,7 @@
         <div class="cs_main_header_in">
           <div class="cs_main_header_left">
             <a class="cs_site_branding" href="/">
-              <img src="/img/saaluvesa-logo.png" alt="Saaluvesa Enterprises Private Limited" class="headerimage" />
+              <img src="img/logo.png" alt="Logo" class="headerimage" />
             </a>
           </div>
           <div class="cs_main_header_center">
@@ -181,7 +181,7 @@
 
     /* Logo Image Sizing */
     .headerimage {
-      max-height: 60px !important;
+      max-height: 52px !important;
       height: auto !important;
       width: auto !important;
       margin: 0 !important;

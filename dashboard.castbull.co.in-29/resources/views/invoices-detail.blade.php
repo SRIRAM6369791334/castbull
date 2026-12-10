@@ -14,7 +14,7 @@
                             <div class="invoice-title">
                                 <h4 class="float-end font-size-15">Invoice #DS0204 <span class="badge bg-success font-size-12 ms-2">Paid</span></h4>
                                 <div class="mb-4">
-                                    <img src="{{ URL::asset('assets/images/saaluvesa-seal.png') }}" alt="logo" height="28"/>
+                                    <img src="{{ URL::asset('assets/images/logo-sm.png') }}" alt="logo" height="28"/>
                                 </div>
                                 <div class="text-muted">
                                     <p class="mb-1">3184 Spruce Drive Pittsburgh, PA 15201</p>

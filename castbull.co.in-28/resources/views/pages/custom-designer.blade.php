@@ -332,7 +332,7 @@
     {{-- ══════════════════════════════ HEADER ══════════════════════════════ --}}
     <header class="cs_design_header">
         <a href="{{ url('/') }}" class="cs_header_logo">
-            <img src="{{ asset('img/saaluvesa-logo.png') }}" alt="Logo">
+            <img src="{{ asset('img/logo.png') }}" alt="Logo">
             <span>saalu<em>vesa</em></span>
         </a>
 
